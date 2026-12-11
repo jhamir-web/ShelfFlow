@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\BookController;
 use App\Http\Controllers\Admin\CategoryController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -24,6 +25,9 @@ Route::middleware(['auth', 'verified', 'role:admin'])
         Route::get('dashboard', function () {
             return Inertia::render('admin/Dashboard');
         })->name('dashboard');
+
+        Route::resource('books', BookController::class)
+            ->except(['create', 'show', 'edit']);
 
         Route::resource('categories', CategoryController::class)
             ->except(['create', 'show', 'edit']);

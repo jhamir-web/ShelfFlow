@@ -18,7 +18,8 @@
   - 2.2: Authentication UI (refined)
   - 2.3: Shared Dashboard Layout
   - 3.1: Admin Category Management
-- **Next Phase:** Book Management
+  - 3.2: Admin Book Management
+- **Next Phase:** Borrower Book Browsing and Borrowing
 
 ## Roles & Modules
 - **Admin:** Dashboard, Book Management (CRUD, search, inventory), Categories, Borrower Management, Borrowing Requests, Return Requests, Overdue Books, Fine Management, Transaction History, Reports, Account Settings, Logout.

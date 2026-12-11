@@ -49,7 +49,7 @@ const profileMenuOpen = ref(false);
 
 const adminNav: NavItem[] = [
     { label: 'Dashboard', icon: LayoutDashboard, routeName: 'admin.dashboard' },
-    { label: 'Books Management', icon: BookOpen },
+    { label: 'Books Management', icon: BookOpen, routeName: 'admin.books.index' },
     { label: 'Categories', icon: FolderTree, routeName: 'admin.categories.index' },
     { label: 'Borrowers', icon: Users },
     { label: 'Borrow Requests', icon: ClipboardList },

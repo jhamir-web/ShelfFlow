@@ -2,12 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Models\Book;
 use App\Models\Category;
 use App\Models\User;
-use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 class CategoryManagementTest extends TestCase
@@ -90,15 +88,13 @@ class CategoryManagementTest extends TestCase
         $admin = $this->createAdmin();
         $category = Category::create(['name' => 'Reference']);
 
-        Schema::create('books', function (Blueprint $table) {
-            $table->id();
-            $table->foreignId('category_id');
-            $table->string('title');
-        });
-
-        DB::table('books')->insert([
-            'category_id' => $category->id,
+        Book::create([
             'title' => 'Encyclopedia',
+            'isbn' => '978-0000000001',
+            'author' => 'Editorial Board',
+            'category_id' => $category->id,
+            'total_copies' => 1,
+            'available_copies' => 1,
         ]);
 
         $this->actingAs($admin)
