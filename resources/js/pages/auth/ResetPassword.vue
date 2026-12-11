@@ -5,7 +5,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import AuthLayout from '@/layouts/AuthLayout.vue';
 import { Head, useForm } from '@inertiajs/vue3';
-import { Eye, EyeOff, LoaderCircle } from 'lucide-vue-next';
+import { Eye, EyeOff, LoaderCircle, Lock, Mail } from 'lucide-vue-next';
 import { ref } from 'vue';
 
 interface Props {
@@ -41,22 +41,26 @@ const submit = () => {
         <form @submit.prevent="submit" class="flex flex-col gap-5">
             <div class="grid gap-5">
                 <div class="grid gap-2">
-                    <Label for="email" class="text-[#0F172A]">Email</Label>
-                    <Input
-                        id="email"
-                        type="email"
-                        name="email"
-                        autocomplete="email"
-                        v-model="form.email"
-                        readonly
-                        class="h-11 rounded-lg border-slate-300 bg-slate-50 text-slate-600"
-                    />
+                    <Label for="email" class="text-sm font-medium text-[#0F172A]">Email</Label>
+                    <div class="relative">
+                        <Mail class="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                        <Input
+                            id="email"
+                            type="email"
+                            name="email"
+                            autocomplete="email"
+                            v-model="form.email"
+                            readonly
+                            class="h-11 rounded-lg border-slate-300 bg-slate-50 pl-10 text-slate-600"
+                        />
+                    </div>
                     <InputError :message="form.errors.email" />
                 </div>
 
                 <div class="grid gap-2">
-                    <Label for="password" class="text-[#0F172A]">Password</Label>
+                    <Label for="password" class="text-sm font-medium text-[#0F172A]">Password</Label>
                     <div class="relative">
+                        <Lock class="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                         <Input
                             id="password"
                             :type="showPassword ? 'text' : 'password'"
@@ -65,12 +69,12 @@ const submit = () => {
                             v-model="form.password"
                             autofocus
                             placeholder="Password"
-                            class="h-11 rounded-lg border-slate-300 bg-white pr-10 text-[#0F172A] focus-visible:ring-[#2563EB]"
+                            class="h-11 rounded-lg border-slate-300 bg-white pl-10 pr-10 text-[#0F172A] shadow-xs transition-all duration-150 focus-visible:border-[#2563EB] focus-visible:ring-2 focus-visible:ring-[#2563EB]/20"
                         />
                         <button
                             type="button"
                             @click="showPassword = !showPassword"
-                            class="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 hover:text-slate-600"
+                            class="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 transition-colors hover:text-slate-600"
                             :aria-label="showPassword ? 'Hide password' : 'Show password'"
                         >
                             <EyeOff v-if="showPassword" class="h-4 w-4" />
@@ -81,8 +85,9 @@ const submit = () => {
                 </div>
 
                 <div class="grid gap-2">
-                    <Label for="password_confirmation" class="text-[#0F172A]">Confirm Password</Label>
+                    <Label for="password_confirmation" class="text-sm font-medium text-[#0F172A]">Confirm Password</Label>
                     <div class="relative">
+                        <Lock class="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                         <Input
                             id="password_confirmation"
                             :type="showConfirmPassword ? 'text' : 'password'"
@@ -90,12 +95,12 @@ const submit = () => {
                             autocomplete="new-password"
                             v-model="form.password_confirmation"
                             placeholder="Confirm password"
-                            class="h-11 rounded-lg border-slate-300 bg-white pr-10 text-[#0F172A] focus-visible:ring-[#2563EB]"
+                            class="h-11 rounded-lg border-slate-300 bg-white pl-10 pr-10 text-[#0F172A] shadow-xs transition-all duration-150 focus-visible:border-[#2563EB] focus-visible:ring-2 focus-visible:ring-[#2563EB]/20"
                         />
                         <button
                             type="button"
                             @click="showConfirmPassword = !showConfirmPassword"
-                            class="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 hover:text-slate-600"
+                            class="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 transition-colors hover:text-slate-600"
                             :aria-label="showConfirmPassword ? 'Hide password' : 'Show password'"
                         >
                             <EyeOff v-if="showConfirmPassword" class="h-4 w-4" />
@@ -107,7 +112,7 @@ const submit = () => {
 
                 <Button
                     type="submit"
-                    class="mt-2 h-11 w-full rounded-lg bg-[#2563EB] font-medium text-white hover:bg-[#1D4ED8]"
+                    class="mt-1 h-11 w-full rounded-lg bg-[#2563EB] font-medium text-white shadow-sm shadow-[#2563EB]/25 transition-all duration-150 hover:bg-[#1D4ED8] hover:shadow-md active:scale-[0.99]"
                     :disabled="form.processing"
                 >
                     <LoaderCircle v-if="form.processing" class="mr-2 h-4 w-4 animate-spin" />

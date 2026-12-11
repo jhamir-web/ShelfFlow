@@ -15,7 +15,7 @@
   - 1.4: Finalize project setup
   - 1.5: Finalize project requirements
   - 2.1: Authentication and role management
-  - 2.2: Authentication UI
+  - 2.2: Authentication UI (refined)
 - **Next Phase:** Categories and Book Management
 
 ## Roles & Modules

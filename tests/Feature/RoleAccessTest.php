@@ -80,4 +80,22 @@ class RoleAccessTest extends TestCase
         $this->assertSame(User::ROLE_ADMIN, $admin->role);
         $this->assertNotNull($admin->email_verified_at);
     }
+
+    public function test_both_roles_redirect_to_login_on_logout(): void
+    {
+        $borrower = User::factory()->create();
+        $this->actingAs($borrower)
+            ->post('/logout')
+            ->assertRedirect('/login');
+        $this->assertGuest();
+
+        $admin = User::factory()->create();
+        $admin->role = User::ROLE_ADMIN;
+        $admin->save();
+
+        $this->actingAs($admin)
+            ->post('/logout')
+            ->assertRedirect('/login');
+        $this->assertGuest();
+    }
 }
