@@ -20,7 +20,8 @@
   - 3.1: Admin Category Management
   - 3.2: Admin Book Management
   - 4.1: Borrowing Requests and Admin Approval
-- **Next Phase:** Return Management and Overdue Fines
+  - 4.2: Return Management and Fine Calculation
+- **Next Phase:** Dashboards, Borrower Management, and Reports
 
 ## Roles & Modules
 - **Admin:** Dashboard, Book Management (CRUD, search, inventory), Categories, Borrower Management, Borrowing Requests, Return Requests, Overdue Books, Fine Management, Transaction History, Reports, Account Settings, Logout.

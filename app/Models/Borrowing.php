@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Borrowing extends Model
 {
@@ -12,14 +13,22 @@ class Borrowing extends Model
     public const STATUS_REJECTED = 'rejected';
     public const STATUS_RETURNED = 'returned';
 
+    public const RETURN_NONE = 'none';
+    public const RETURN_REQUESTED = 'requested';
+    public const RETURN_CONFIRMED = 'confirmed';
+
     protected $fillable = [
         'user_id',
         'book_id',
         'approved_by',
+        'returned_by',
         'status',
+        'return_status',
         'requested_at',
         'borrowed_at',
         'due_date',
+        'return_requested_at',
+        'returned_at',
     ];
 
     protected function casts(): array
@@ -28,6 +37,8 @@ class Borrowing extends Model
             'requested_at' => 'datetime',
             'borrowed_at' => 'datetime',
             'due_date' => 'datetime',
+            'return_requested_at' => 'datetime',
+            'returned_at' => 'datetime',
         ];
     }
 
@@ -44,5 +55,15 @@ class Borrowing extends Model
     public function approver(): BelongsTo
     {
         return $this->belongsTo(User::class, 'approved_by');
+    }
+
+    public function returnedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'returned_by');
+    }
+
+    public function fine(): HasOne
+    {
+        return $this->hasOne(Fine::class);
     }
 }

@@ -5,12 +5,10 @@ namespace Tests\Feature;
 use App\Models\Book;
 use App\Models\Borrowing;
 use App\Models\Category;
+use App\Models\Fine;
 use App\Models\User;
 use Carbon\Carbon;
-use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 class BorrowingWorkflowTest extends TestCase
@@ -109,15 +107,19 @@ class BorrowingWorkflowTest extends TestCase
         $borrower = User::factory()->create();
         $book = $this->createBook(2);
 
-        Schema::create('fines', function (Blueprint $table) {
-            $table->id();
-            $table->foreignId('user_id');
-            $table->string('status');
-        });
-
-        DB::table('fines')->insert([
+        $borrowing = Borrowing::create([
             'user_id' => $borrower->id,
-            'status' => 'unpaid',
+            'book_id' => $book->id,
+            'status' => Borrowing::STATUS_RETURNED,
+            'requested_at' => now()->subDays(5),
+        ]);
+
+        Fine::create([
+            'borrowing_id' => $borrowing->id,
+            'user_id' => $borrower->id,
+            'overdue_days' => 2,
+            'amount' => 10.00,
+            'status' => Fine::STATUS_UNPAID,
         ]);
 
         $this->actingAs($borrower)

@@ -54,8 +54,8 @@ const adminNav: NavItem[] = [
     { label: 'Borrowers', icon: Users },
     { label: 'Borrow Requests', icon: ClipboardList, routeName: 'admin.borrowings.index' },
     { label: 'Active Borrowings', icon: BookMarked },
-    { label: 'Return Management', icon: RotateCcw },
-    { label: 'Fines', icon: Receipt },
+    { label: 'Return Management', icon: RotateCcw, routeName: 'admin.returns.index' },
+    { label: 'Fines', icon: Receipt, routeName: 'admin.fines.index' },
     { label: 'Reports', icon: FileBarChart },
     { label: 'Settings', icon: Settings, routeName: 'profile.edit' },
 ];
@@ -65,7 +65,7 @@ const borrowerNav: NavItem[] = [
     { label: 'Browse Books', icon: BookOpen, routeName: 'borrower.books.index' },
     { label: 'My Borrowings', icon: BookMarked, routeName: 'borrower.borrowings.index' },
     { label: 'Borrowing History', icon: History },
-    { label: 'My Fines', icon: Receipt },
+    { label: 'My Fines', icon: Receipt, routeName: 'borrower.fines.index' },
     { label: 'My Profile', icon: User, routeName: 'profile.edit' },
 ];
 

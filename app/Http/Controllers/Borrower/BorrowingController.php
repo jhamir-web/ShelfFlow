@@ -18,7 +18,11 @@ class BorrowingController extends Controller
 
         $borrowings = $request->user()
             ->borrowings()
-            ->with(['book:id,title,author,isbn,cover_image', 'approver:id,name'])
+            ->with([
+                'book:id,title,author,isbn,cover_image,cover_image_mime',
+                'approver:id,name',
+                'fine:id,borrowing_id,overdue_days,amount,status,paid_at',
+            ])
             ->when($status !== '', function ($query) use ($status) {
                 $query->where('status', $status);
             })
@@ -102,5 +106,31 @@ class BorrowingController extends Controller
         $borrowing->delete();
 
         return back()->with('success', 'Borrowing request cancelled.');
+    }
+
+    public function requestReturn(Request $request, Borrowing $borrowing): RedirectResponse
+    {
+        if ($borrowing->user_id !== $request->user()->id) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        if ($borrowing->status !== Borrowing::STATUS_APPROVED) {
+            return back()->withErrors([
+                'borrow' => 'Only approved borrowings can be requested for return.',
+            ]);
+        }
+
+        if ($borrowing->return_status !== Borrowing::RETURN_NONE) {
+            return back()->withErrors([
+                'borrow' => 'A return request has already been submitted for this borrowing.',
+            ]);
+        }
+
+        $borrowing->update([
+            'return_status' => Borrowing::RETURN_REQUESTED,
+            'return_requested_at' => now(),
+        ]);
+
+        return back()->with('success', 'Return request submitted. Please bring the book to the library for confirmation.');
     }
 }

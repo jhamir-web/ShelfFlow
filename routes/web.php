@@ -3,9 +3,12 @@
 use App\Http\Controllers\Admin\BookController;
 use App\Http\Controllers\Admin\BorrowingController as AdminBorrowingController;
 use App\Http\Controllers\Admin\CategoryController;
+use App\Http\Controllers\Admin\FineController as AdminFineController;
+use App\Http\Controllers\Admin\ReturnController as AdminReturnController;
 use App\Http\Controllers\BookCoverController;
 use App\Http\Controllers\Borrower\BorrowingController as BorrowerBorrowingController;
 use App\Http\Controllers\Borrower\BrowseBookController;
+use App\Http\Controllers\Borrower\FineController as BorrowerFineController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -43,6 +46,12 @@ Route::middleware(['auth', 'verified', 'role:admin'])
         Route::get('borrowings', [AdminBorrowingController::class, 'index'])->name('borrowings.index');
         Route::post('borrowings/{borrowing}/approve', [AdminBorrowingController::class, 'approve'])->name('borrowings.approve');
         Route::post('borrowings/{borrowing}/reject', [AdminBorrowingController::class, 'reject'])->name('borrowings.reject');
+
+        Route::get('returns', [AdminReturnController::class, 'index'])->name('returns.index');
+        Route::post('returns/{borrowing}/confirm', [AdminReturnController::class, 'confirm'])->name('returns.confirm');
+
+        Route::get('fines', [AdminFineController::class, 'index'])->name('fines.index');
+        Route::post('fines/{fine}/pay', [AdminFineController::class, 'markPaid'])->name('fines.pay');
     });
 
 Route::middleware(['auth', 'verified', 'role:borrower'])
@@ -56,7 +65,9 @@ Route::middleware(['auth', 'verified', 'role:borrower'])
         Route::get('books', [BrowseBookController::class, 'index'])->name('books.index');
         Route::get('borrowings', [BorrowerBorrowingController::class, 'index'])->name('borrowings.index');
         Route::post('borrowings', [BorrowerBorrowingController::class, 'store'])->name('borrowings.store');
+        Route::post('borrowings/{borrowing}/return-request', [BorrowerBorrowingController::class, 'requestReturn'])->name('borrowings.return-request');
         Route::delete('borrowings/{borrowing}', [BorrowerBorrowingController::class, 'destroy'])->name('borrowings.destroy');
+        Route::get('fines', [BorrowerFineController::class, 'index'])->name('fines.index');
     });
 
 require __DIR__.'/settings.php';

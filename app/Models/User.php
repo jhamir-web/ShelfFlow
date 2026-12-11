@@ -67,6 +67,11 @@ class User extends Authenticatable
         return $this->hasMany(Borrowing::class);
     }
 
+    public function fines(): HasMany
+    {
+        return $this->hasMany(Fine::class);
+    }
+
     /**
      * Integration point for the upcoming Fines module.
      * Blocks new borrowing requests when the borrower has unpaid fines.

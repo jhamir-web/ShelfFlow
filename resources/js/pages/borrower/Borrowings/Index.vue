@@ -9,18 +9,22 @@ import { computed, ref } from 'vue';
 interface Borrowing {
     id: number;
     status: 'pending' | 'approved' | 'rejected' | 'returned';
+    return_status: 'none' | 'requested' | 'confirmed';
     requested_at: string;
     borrowed_at: string | null;
     due_date: string | null;
+    returned_at: string | null;
     book: {
         id: number;
         title: string;
         author: string;
         isbn: string;
     };
-    approver?: {
+    fine?: {
         id: number;
-        name: string;
+        overdue_days: number;
+        amount: string;
+        status: 'unpaid' | 'paid';
     } | null;
 }
 
@@ -67,6 +71,12 @@ const applyFilter = () => {
 
 const cancelRequest = (borrowing: Borrowing) => {
     cancelForm.delete(route('borrower.borrowings.destroy', borrowing.id), {
+        preserveScroll: true,
+    });
+};
+
+const requestReturn = (borrowing: Borrowing) => {
+    cancelForm.post(route('borrower.borrowings.return-request', borrowing.id), {
         preserveScroll: true,
     });
 };
@@ -152,9 +162,17 @@ const formatDate = (value: string | null) => {
                                     <p class="text-xs text-slate-500">{{ item.book.author }} • {{ item.book.isbn }}</p>
                                 </td>
                                 <td class="whitespace-nowrap px-6 py-4">
-                                    <span :class="['inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium capitalize', statusBadge(item.status)]">
-                                        {{ item.status }}
-                                    </span>
+                                    <div class="flex flex-col gap-1">
+                                        <span :class="['inline-flex w-fit rounded-full px-2.5 py-0.5 text-xs font-medium capitalize', statusBadge(item.status)]">
+                                            {{ item.status }}
+                                        </span>
+                                        <span v-if="item.return_status === 'requested'" class="text-xs font-medium text-blue-600">
+                                            Return requested
+                                        </span>
+                                        <span v-if="item.fine" class="text-xs font-medium text-red-600">
+                                            Fine: ₱{{ item.fine.amount }} ({{ item.fine.status }})
+                                        </span>
+                                    </div>
                                 </td>
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">
                                     {{ formatDate(item.requested_at) }}
@@ -175,6 +193,16 @@ const formatDate = (value: string | null) => {
                                         <LoaderCircle v-if="cancelForm.processing" class="mr-1.5 h-3.5 w-3.5 animate-spin" />
                                         <XCircle v-else class="mr-1.5 h-3.5 w-3.5" />
                                         Cancel
+                                    </Button>
+                                    <Button
+                                        v-else-if="item.status === 'approved' && item.return_status === 'none'"
+                                        type="button"
+                                        size="sm"
+                                        :disabled="cancelForm.processing"
+                                        @click="requestReturn(item)"
+                                        class="rounded-lg bg-[#2563EB] text-xs text-white hover:bg-[#1D4ED8]"
+                                    >
+                                        Request Return
                                     </Button>
                                     <span v-else class="text-xs text-slate-400">—</span>
                                 </td>
