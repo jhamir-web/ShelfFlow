@@ -11,10 +11,10 @@ defineProps<{
     <div class="min-h-dvh bg-[#F1F5F9] text-[#0F172A] lg:grid lg:grid-cols-2">
         <!-- Left Panel (Desktop) -->
         <div class="relative hidden flex-col justify-between overflow-hidden bg-gradient-to-br from-[#0F172A] via-[#131F38] to-[#0B1120] p-12 text-white lg:flex">
-            <!-- Decorative ambient orbs & subtle grid -->
-            <div class="pointer-events-none absolute -left-24 -top-24 h-96 w-96 rounded-full bg-[#2563EB]/20 blur-3xl animate-float-slow" />
-            <div class="pointer-events-none absolute -bottom-32 -right-20 h-[28rem] w-[28rem] rounded-full bg-[#60A5FA]/15 blur-3xl animate-float-delayed" />
-            <div class="pointer-events-none absolute inset-0 bg-[radial-gradient(rgba(96,165,250,0.08)_1px,transparent_1px)] [background-size:24px_24px]" />
+            <!-- Subtle ambient glow & particles -->
+            <div class="pointer-events-none absolute -left-24 -top-24 h-96 w-96 rounded-full bg-[#2563EB]/15 blur-3xl animate-glow-slow" />
+            <div class="pointer-events-none absolute -bottom-32 -right-20 h-[28rem] w-[28rem] rounded-full bg-[#60A5FA]/10 blur-3xl animate-glow-delayed" />
+            <div class="pointer-events-none absolute inset-0 bg-[radial-gradient(rgba(96,165,250,0.06)_1px,transparent_1px)] [background-size:28px_28px]" />
 
             <div class="relative z-10 animate-fade-in-up">
                 <Link :href="route('home')" class="group inline-flex items-center gap-3">
@@ -29,28 +29,87 @@ defineProps<{
                 </Link>
             </div>
 
-            <!-- Refined Book SVG Illustration -->
-            <div class="relative z-10 my-auto flex flex-col items-center justify-center py-8 animate-fade-in-up">
-                <div class="relative">
-                    <div class="absolute inset-0 rounded-full bg-[#2563EB]/20 blur-2xl" />
-                    <svg class="relative h-64 w-64 drop-shadow-2xl animate-float-gentle" viewBox="0 0 240 240" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-                        <rect x="20" y="40" width="200" height="160" rx="20" fill="#1E293B" fill-opacity="0.85" stroke="#334155" stroke-width="1.5" />
-                        <path d="M120 68V174" stroke="#60A5FA" stroke-width="2.5" stroke-linecap="round" />
-                        <path d="M46 62C72 62 96 66 120 75C144 66 168 62 194 62V165C168 165 144 169 120 178C96 169 72 165 46 165V62Z" fill="#0F172A" stroke="#60A5FA" stroke-width="2.5" stroke-linejoin="round" />
-                        <path d="M64 89H102" stroke="#94A3B8" stroke-width="3" stroke-linecap="round" />
-                        <path d="M64 107H96" stroke="#94A3B8" stroke-width="3" stroke-linecap="round" />
-                        <path d="M64 125H102" stroke="#94A3B8" stroke-width="3" stroke-linecap="round" />
-                        <path d="M64 143H88" stroke="#475569" stroke-width="3" stroke-linecap="round" />
-                        <path d="M138 89H176" stroke="#60A5FA" stroke-width="3" stroke-linecap="round" />
-                        <path d="M138 107H168" stroke="#94A3B8" stroke-width="3" stroke-linecap="round" />
-                        <path d="M138 125H176" stroke="#94A3B8" stroke-width="3" stroke-linecap="round" />
-                        <path d="M138 143H160" stroke="#475569" stroke-width="3" stroke-linecap="round" />
-                        <circle cx="186" cy="52" r="15" fill="#2563EB" />
-                        <path d="M180 52L184 56L192 48" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+            <!-- Detailed Open Hardcover Book Illustration -->
+            <div class="relative z-10 my-auto flex flex-col items-center justify-center py-6 animate-fade-in-up">
+                <div class="relative flex items-center justify-center">
+                    <div class="absolute h-56 w-72 rounded-full bg-[#2563EB]/20 blur-3xl animate-glow-slow" />
+
+                    <!-- Subtle floating particles -->
+                    <span class="pointer-events-none absolute -left-4 top-10 h-1.5 w-1.5 rounded-full bg-[#60A5FA]/60 animate-particle-1" />
+                    <span class="pointer-events-none absolute right-2 top-6 h-2 w-2 rounded-full bg-[#38BDF8]/40 animate-particle-2" />
+                    <span class="pointer-events-none absolute bottom-10 left-6 h-1.5 w-1.5 rounded-full bg-[#60A5FA]/50 animate-particle-2" />
+
+                    <svg
+                        class="relative h-72 w-80 drop-shadow-[0_24px_36px_rgba(0,0,0,0.45)] animate-float-gentle"
+                        viewBox="0 0 320 260"
+                        fill="none"
+                        xmlns="http://www.w3.org/2000/svg"
+                        aria-hidden="true"
+                    >
+                        <defs>
+                            <linearGradient id="coverGrad" x1="20" y1="40" x2="300" y2="220" gradientUnits="userSpaceOnUse">
+                                <stop offset="0%" stop-color="#1E293B" />
+                                <stop offset="100%" stop-color="#0F172A" />
+                            </linearGradient>
+                            <linearGradient id="leftPageGrad" x1="42" y1="60" x2="160" y2="195" gradientUnits="userSpaceOnUse">
+                                <stop offset="0%" stop-color="#1E293B" />
+                                <stop offset="85%" stop-color="#162238" />
+                                <stop offset="100%" stop-color="#0D1627" />
+                            </linearGradient>
+                            <linearGradient id="rightPageGrad" x1="278" y1="60" x2="160" y2="195" gradientUnits="userSpaceOnUse">
+                                <stop offset="0%" stop-color="#1E293B" />
+                                <stop offset="85%" stop-color="#162238" />
+                                <stop offset="100%" stop-color="#0D1627" />
+                            </linearGradient>
+                            <linearGradient id="spineGlow" x1="160" y1="54" x2="160" y2="210" gradientUnits="userSpaceOnUse">
+                                <stop offset="0%" stop-color="#60A5FA" stop-opacity="0.9" />
+                                <stop offset="100%" stop-color="#2563EB" stop-opacity="0.35" />
+                            </linearGradient>
+                        </defs>
+
+                        <!-- Hardcover Outer Binding -->
+                        <rect x="24" y="48" width="272" height="170" rx="14" fill="url(#coverGrad)" stroke="#334155" stroke-width="2" />
+                        <!-- Outer Cover Edge Highlight -->
+                        <rect x="27" y="51" width="266" height="164" rx="12" stroke="#475569" stroke-opacity="0.35" stroke-width="1" />
+
+                        <!-- Fanned Page Layers (Left) -->
+                        <path d="M36 62C74 62 114 66 160 76V204C114 194 74 190 36 190V62Z" fill="#0B1324" stroke="#334155" stroke-width="1" />
+                        <path d="M41 59C78 59 116 64 160 74V200C116 190 78 186 41 186V59Z" fill="#131E33" stroke="#475569" stroke-width="1" />
+
+                        <!-- Fanned Page Layers (Right) -->
+                        <path d="M284 62C246 62 206 66 160 76V204C206 194 246 190 284 190V62Z" fill="#0B1324" stroke="#334155" stroke-width="1" />
+                        <path d="M279 59C242 59 204 64 160 74V200C204 190 242 186 279 186V59Z" fill="#131E33" stroke="#475569" stroke-width="1" />
+
+                        <!-- Main Open Pages -->
+                        <path d="M46 56C82 56 120 62 160 72V196C120 186 82 182 46 182V56Z" fill="url(#leftPageGrad)" stroke="#60A5FA" stroke-opacity="0.55" stroke-width="1.5" stroke-linejoin="round" />
+                        <path d="M274 56C238 56 200 62 160 72V196C200 186 238 182 274 182V56Z" fill="url(#rightPageGrad)" stroke="#60A5FA" stroke-opacity="0.55" stroke-width="1.5" stroke-linejoin="round" />
+
+                        <!-- Defined Center Spine & Gutter Shadow -->
+                        <path d="M153 70V195" stroke="#090E1A" stroke-opacity="0.6" stroke-width="4" />
+                        <path d="M167 70V195" stroke="#090E1A" stroke-opacity="0.6" stroke-width="4" />
+                        <path d="M160 72V198" stroke="url(#spineGlow)" stroke-width="2.5" stroke-linecap="round" />
+
+                        <!-- Bookmark Ribbon -->
+                        <path d="M160 196V228L153 221L146 228V192" fill="#2563EB" />
+                        <path d="M160 196V228L153 221" fill="#60A5FA" fill-opacity="0.45" />
+
+                        <!-- Left Page Content Lines -->
+                        <path d="M68 84H124" stroke="#60A5FA" stroke-width="3" stroke-linecap="round" />
+                        <path d="M68 102H136" stroke="#94A3B8" stroke-opacity="0.7" stroke-width="2.5" stroke-linecap="round" />
+                        <path d="M68 118H128" stroke="#94A3B8" stroke-opacity="0.7" stroke-width="2.5" stroke-linecap="round" />
+                        <path d="M68 134H134" stroke="#94A3B8" stroke-opacity="0.55" stroke-width="2.5" stroke-linecap="round" />
+                        <path d="M68 150H112" stroke="#475569" stroke-width="2.5" stroke-linecap="round" />
+
+                        <!-- Right Page Content Lines -->
+                        <path d="M184 84H248" stroke="#38BDF8" stroke-width="3" stroke-linecap="round" />
+                        <path d="M184 102H252" stroke="#94A3B8" stroke-opacity="0.7" stroke-width="2.5" stroke-linecap="round" />
+                        <path d="M184 118H238" stroke="#94A3B8" stroke-opacity="0.7" stroke-width="2.5" stroke-linecap="round" />
+                        <path d="M184 134H248" stroke="#94A3B8" stroke-opacity="0.55" stroke-width="2.5" stroke-linecap="round" />
+                        <path d="M184 150H224" stroke="#475569" stroke-width="2.5" stroke-linecap="round" />
                     </svg>
                 </div>
 
-                <div class="mt-8 text-center">
+                <div class="mt-6 text-center">
                     <h2 class="text-3xl font-bold tracking-tight text-white">Borrow smarter. Read more.</h2>
                     <p class="mt-3 max-w-sm text-sm leading-relaxed text-slate-300">
                         Streamlined library borrowing, real-time availability, and effortless due-date tracking in one modern workspace.
@@ -105,12 +164,14 @@ defineProps<{
     }
 }
 
-@keyframes floatSlow {
+@keyframes glowSlow {
     0%, 100% {
-        transform: translate(0, 0);
+        opacity: 0.7;
+        transform: scale(1);
     }
     50% {
-        transform: translate(12px, -16px);
+        opacity: 1;
+        transform: scale(1.06);
     }
 }
 
@@ -123,27 +184,48 @@ defineProps<{
     }
 }
 
+@keyframes particleFloat {
+    0%, 100% {
+        opacity: 0.35;
+        transform: translateY(0);
+    }
+    50% {
+        opacity: 0.85;
+        transform: translateY(-10px);
+    }
+}
+
 .animate-fade-in-up {
     animation: fadeInUp 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
-.animate-float-slow {
-    animation: floatSlow 9s ease-in-out infinite;
+.animate-glow-slow {
+    animation: glowSlow 8s ease-in-out infinite;
 }
 
-.animate-float-delayed {
-    animation: floatSlow 11s ease-in-out 2s infinite reverse;
+.animate-glow-delayed {
+    animation: glowSlow 10s ease-in-out 2s infinite reverse;
 }
 
 .animate-float-gentle {
     animation: floatGentle 6s ease-in-out infinite;
 }
 
+.animate-particle-1 {
+    animation: particleFloat 5s ease-in-out infinite;
+}
+
+.animate-particle-2 {
+    animation: particleFloat 7s ease-in-out 1.5s infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
     .animate-fade-in-up,
-    .animate-float-slow,
-    .animate-float-delayed,
-    .animate-float-gentle {
+    .animate-glow-slow,
+    .animate-glow-delayed,
+    .animate-float-gentle,
+    .animate-particle-1,
+    .animate-particle-2 {
         animation: none !important;
         transition: none !important;
     }
