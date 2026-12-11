@@ -1,12 +1,15 @@
 <script setup lang="ts">
-import AppLayout from '@/layouts/AppLayout.vue';
+import ShelfFlowLayout from '@/layouts/ShelfFlowLayout.vue';
 import { type BreadcrumbItem } from '@/types';
 import { Head } from '@inertiajs/vue3';
 
 const breadcrumbs: BreadcrumbItem[] = [
     {
-        title: 'Admin Dashboard',
-        href: '/admin/dashboard',
+        title: 'Admin',
+    },
+    {
+        title: 'Dashboard',
+        href: route('admin.dashboard'),
     },
 ];
 </script>
@@ -14,14 +17,12 @@ const breadcrumbs: BreadcrumbItem[] = [
 <template>
     <Head title="Admin Dashboard" />
 
-    <AppLayout :breadcrumbs="breadcrumbs">
-        <div class="flex h-full flex-1 flex-col gap-4 rounded-xl p-4">
-            <div class="rounded-xl border border-sidebar-border/70 p-6 dark:border-sidebar-border">
-                <h1 class="text-xl font-semibold">Admin Dashboard</h1>
-                <p class="mt-2 text-sm text-muted-foreground">
-                    ShelfFlow Library Management System — Admin portal placeholder.
-                </p>
-            </div>
+    <ShelfFlowLayout title="Admin Dashboard" :breadcrumbs="breadcrumbs">
+        <div class="rounded-xl border border-slate-200 bg-[#FFFFFF] p-6 shadow-xs">
+            <h2 class="text-lg font-semibold text-[#0F172A]">Welcome to ShelfFlow Admin</h2>
+            <p class="mt-2 text-sm text-slate-600">
+                Library management modules will appear here as they are implemented.
+            </p>
         </div>
-    </AppLayout>
+    </ShelfFlowLayout>
 </template>

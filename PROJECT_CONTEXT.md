@@ -16,6 +16,7 @@
   - 1.5: Finalize project requirements
   - 2.1: Authentication and role management
   - 2.2: Authentication UI (refined)
+  - 2.3: Shared Dashboard Layout
 - **Next Phase:** Categories and Book Management
 
 ## Roles & Modules
