@@ -4,8 +4,11 @@ namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class User extends Authenticatable
 {
@@ -57,5 +60,26 @@ class User extends Authenticatable
     public function isBorrower(): bool
     {
         return $this->role === self::ROLE_BORROWER;
+    }
+
+    public function borrowings(): HasMany
+    {
+        return $this->hasMany(Borrowing::class);
+    }
+
+    /**
+     * Integration point for the upcoming Fines module.
+     * Blocks new borrowing requests when the borrower has unpaid fines.
+     */
+    public function hasUnpaidFines(): bool
+    {
+        if (! Schema::hasTable('fines')) {
+            return false;
+        }
+
+        return DB::table('fines')
+            ->where('user_id', $this->id)
+            ->where('status', 'unpaid')
+            ->exists();
     }
 }

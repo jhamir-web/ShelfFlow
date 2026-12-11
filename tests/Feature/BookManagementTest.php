@@ -3,13 +3,11 @@
 namespace Tests\Feature;
 
 use App\Models\Book;
+use App\Models\Borrowing;
 use App\Models\Category;
 use App\Models\User;
-use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -200,15 +198,11 @@ class BookManagementTest extends TestCase
             'available_copies' => 1,
         ]);
 
-        Schema::create('borrowings', function (Blueprint $table) {
-            $table->id();
-            $table->foreignId('book_id');
-            $table->string('status');
-        });
-
-        DB::table('borrowings')->insert([
+        Borrowing::create([
+            'user_id' => $admin->id,
             'book_id' => $book->id,
-            'status' => 'borrowed',
+            'status' => Borrowing::STATUS_APPROVED,
+            'requested_at' => now(),
         ]);
 
         $this->actingAs($admin)

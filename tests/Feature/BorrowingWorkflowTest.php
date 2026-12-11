@@ -1,0 +1,194 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Book;
+use App\Models\Borrowing;
+use App\Models\Category;
+use App\Models\User;
+use Carbon\Carbon;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Tests\TestCase;
+
+class BorrowingWorkflowTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function createAdmin(): User
+    {
+        $admin = User::factory()->create();
+        $admin->role = User::ROLE_ADMIN;
+        $admin->save();
+
+        return $admin;
+    }
+
+    private function createBook(int $copies = 3): Book
+    {
+        $category = Category::firstOrCreate(['name' => 'General']);
+
+        return Book::create([
+            'title' => 'Book '.uniqid(),
+            'isbn' => 'ISBN-'.uniqid(),
+            'author' => 'Author',
+            'category_id' => $category->id,
+            'total_copies' => $copies,
+            'available_copies' => $copies,
+        ]);
+    }
+
+    public function test_borrower_can_request_and_cancel_pending_borrowing_without_reducing_copies(): void
+    {
+        $borrower = User::factory()->create();
+        $book = $this->createBook(2);
+
+        $this->actingAs($borrower)
+            ->post('/borrower/borrowings', ['book_id' => $book->id])
+            ->assertRedirect();
+
+        $borrowing = Borrowing::firstOrFail();
+        $this->assertSame(Borrowing::STATUS_PENDING, $borrowing->status);
+        $this->assertSame(2, $book->fresh()->available_copies);
+
+        // Another borrower cannot cancel it
+        $otherBorrower = User::factory()->create();
+        $this->actingAs($otherBorrower)
+            ->delete("/borrower/borrowings/{$borrowing->id}")
+            ->assertForbidden();
+
+        // Owner can cancel pending request
+        $this->actingAs($borrower)
+            ->delete("/borrower/borrowings/{$borrowing->id}")
+            ->assertRedirect();
+
+        $this->assertDatabaseMissing('borrowings', ['id' => $borrowing->id]);
+    }
+
+    public function test_duplicate_pending_or_approved_requests_are_blocked(): void
+    {
+        $borrower = User::factory()->create();
+        $book = $this->createBook(2);
+
+        $this->actingAs($borrower)
+            ->post('/borrower/borrowings', ['book_id' => $book->id])
+            ->assertRedirect();
+
+        $this->actingAs($borrower)
+            ->post('/borrower/borrowings', ['book_id' => $book->id])
+            ->assertSessionHasErrors('borrow');
+    }
+
+    public function test_maximum_three_active_approved_borrowings_is_enforced(): void
+    {
+        $borrower = User::factory()->create();
+
+        for ($i = 0; $i < 3; $i++) {
+            $book = $this->createBook(2);
+            Borrowing::create([
+                'user_id' => $borrower->id,
+                'book_id' => $book->id,
+                'status' => Borrowing::STATUS_APPROVED,
+                'requested_at' => now(),
+                'borrowed_at' => now(),
+                'due_date' => now()->addDays(3),
+            ]);
+        }
+
+        $fourthBook = $this->createBook(2);
+
+        $this->actingAs($borrower)
+            ->post('/borrower/borrowings', ['book_id' => $fourthBook->id])
+            ->assertSessionHasErrors('borrow');
+    }
+
+    public function test_unpaid_fines_integration_point_blocks_new_borrowing(): void
+    {
+        $borrower = User::factory()->create();
+        $book = $this->createBook(2);
+
+        Schema::create('fines', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('user_id');
+            $table->string('status');
+        });
+
+        DB::table('fines')->insert([
+            'user_id' => $borrower->id,
+            'status' => 'unpaid',
+        ]);
+
+        $this->actingAs($borrower)
+            ->post('/borrower/borrowings', ['book_id' => $book->id])
+            ->assertSessionHasErrors('borrow');
+    }
+
+    public function test_admin_approval_decrements_copies_and_sets_working_day_due_date(): void
+    {
+        Carbon::setTestNow(Carbon::create(2026, 12, 11, 10, 0, 0)); // Friday
+
+        $admin = $this->createAdmin();
+        $borrower = User::factory()->create();
+        $book = $this->createBook(1);
+
+        $borrowing = Borrowing::create([
+            'user_id' => $borrower->id,
+            'book_id' => $book->id,
+            'status' => Borrowing::STATUS_PENDING,
+            'requested_at' => now(),
+        ]);
+
+        $this->actingAs($admin)
+            ->post("/admin/borrowings/{$borrowing->id}/approve")
+            ->assertRedirect();
+
+        $borrowing->refresh();
+        $book->refresh();
+
+        $this->assertSame(Borrowing::STATUS_APPROVED, $borrowing->status);
+        $this->assertSame($admin->id, $borrowing->approved_by);
+        $this->assertSame(0, $book->available_copies);
+        $this->assertSame('2026-12-16', $borrowing->due_date->toDateString()); // Wednesday
+
+        Carbon::setTestNow();
+    }
+
+    public function test_admin_cannot_approve_when_no_copies_available_and_can_reject(): void
+    {
+        $admin = $this->createAdmin();
+        $borrower = User::factory()->create();
+        $book = $this->createBook(1);
+        $book->update(['available_copies' => 0]);
+
+        $borrowing = Borrowing::create([
+            'user_id' => $borrower->id,
+            'book_id' => $book->id,
+            'status' => Borrowing::STATUS_PENDING,
+            'requested_at' => now(),
+        ]);
+
+        $this->actingAs($admin)
+            ->post("/admin/borrowings/{$borrowing->id}/approve")
+            ->assertSessionHasErrors('borrowing');
+
+        $this->assertSame(0, $book->fresh()->available_copies);
+
+        $this->actingAs($admin)
+            ->post("/admin/borrowings/{$borrowing->id}/reject")
+            ->assertRedirect();
+
+        $this->assertSame(Borrowing::STATUS_REJECTED, $borrowing->fresh()->status);
+    }
+
+    public function test_role_access_restrictions_are_enforced(): void
+    {
+        $borrower = User::factory()->create();
+        $admin = $this->createAdmin();
+
+        $this->actingAs($borrower)->get('/admin/borrowings')->assertForbidden();
+        $this->actingAs($admin)->get('/borrower/books')->assertForbidden();
+        $this->actingAs($admin)->get('/borrower/borrowings')->assertForbidden();
+    }
+}

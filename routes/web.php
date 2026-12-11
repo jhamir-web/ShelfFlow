@@ -1,7 +1,10 @@
 <?php
 
 use App\Http\Controllers\Admin\BookController;
+use App\Http\Controllers\Admin\BorrowingController as AdminBorrowingController;
 use App\Http\Controllers\Admin\CategoryController;
+use App\Http\Controllers\Borrower\BorrowingController as BorrowerBorrowingController;
+use App\Http\Controllers\Borrower\BrowseBookController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -31,6 +34,10 @@ Route::middleware(['auth', 'verified', 'role:admin'])
 
         Route::resource('categories', CategoryController::class)
             ->except(['create', 'show', 'edit']);
+
+        Route::get('borrowings', [AdminBorrowingController::class, 'index'])->name('borrowings.index');
+        Route::post('borrowings/{borrowing}/approve', [AdminBorrowingController::class, 'approve'])->name('borrowings.approve');
+        Route::post('borrowings/{borrowing}/reject', [AdminBorrowingController::class, 'reject'])->name('borrowings.reject');
     });
 
 Route::middleware(['auth', 'verified', 'role:borrower'])
@@ -40,6 +47,11 @@ Route::middleware(['auth', 'verified', 'role:borrower'])
         Route::get('dashboard', function () {
             return Inertia::render('borrower/Dashboard');
         })->name('dashboard');
+
+        Route::get('books', [BrowseBookController::class, 'index'])->name('books.index');
+        Route::get('borrowings', [BorrowerBorrowingController::class, 'index'])->name('borrowings.index');
+        Route::post('borrowings', [BorrowerBorrowingController::class, 'store'])->name('borrowings.store');
+        Route::delete('borrowings/{borrowing}', [BorrowerBorrowingController::class, 'destroy'])->name('borrowings.destroy');
     });
 
 require __DIR__.'/settings.php';
