@@ -5,7 +5,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import AuthLayout from '@/layouts/AuthLayout.vue';
 import { Head, useForm } from '@inertiajs/vue3';
-import { LoaderCircle } from 'lucide-vue-next';
+import { Eye, EyeOff, LoaderCircle } from 'lucide-vue-next';
+import { ref } from 'vue';
 
 interface Props {
     token: string;
@@ -13,6 +14,9 @@ interface Props {
 }
 
 const props = defineProps<Props>();
+
+const showPassword = ref(false);
+const showConfirmPassword = ref(false);
 
 const form = useForm({
     token: props.token,
@@ -34,45 +38,79 @@ const submit = () => {
     <AuthLayout title="Reset password" description="Please enter your new password below">
         <Head title="Reset password" />
 
-        <form @submit.prevent="submit">
-            <div class="grid gap-6">
+        <form @submit.prevent="submit" class="flex flex-col gap-5">
+            <div class="grid gap-5">
                 <div class="grid gap-2">
-                    <Label for="email">Email</Label>
-                    <Input id="email" type="email" name="email" autocomplete="email" v-model="form.email" class="mt-1 block w-full" readonly />
-                    <InputError :message="form.errors.email" class="mt-2" />
+                    <Label for="email" class="text-[#0F172A]">Email</Label>
+                    <Input
+                        id="email"
+                        type="email"
+                        name="email"
+                        autocomplete="email"
+                        v-model="form.email"
+                        readonly
+                        class="h-11 rounded-lg border-slate-300 bg-slate-50 text-slate-600"
+                    />
+                    <InputError :message="form.errors.email" />
                 </div>
 
                 <div class="grid gap-2">
-                    <Label for="password">Password</Label>
-                    <Input
-                        id="password"
-                        type="password"
-                        name="password"
-                        autocomplete="new-password"
-                        v-model="form.password"
-                        class="mt-1 block w-full"
-                        autofocus
-                        placeholder="Password"
-                    />
+                    <Label for="password" class="text-[#0F172A]">Password</Label>
+                    <div class="relative">
+                        <Input
+                            id="password"
+                            :type="showPassword ? 'text' : 'password'"
+                            name="password"
+                            autocomplete="new-password"
+                            v-model="form.password"
+                            autofocus
+                            placeholder="Password"
+                            class="h-11 rounded-lg border-slate-300 bg-white pr-10 text-[#0F172A] focus-visible:ring-[#2563EB]"
+                        />
+                        <button
+                            type="button"
+                            @click="showPassword = !showPassword"
+                            class="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 hover:text-slate-600"
+                            :aria-label="showPassword ? 'Hide password' : 'Show password'"
+                        >
+                            <EyeOff v-if="showPassword" class="h-4 w-4" />
+                            <Eye v-else class="h-4 w-4" />
+                        </button>
+                    </div>
                     <InputError :message="form.errors.password" />
                 </div>
 
                 <div class="grid gap-2">
-                    <Label for="password_confirmation"> Confirm Password </Label>
-                    <Input
-                        id="password_confirmation"
-                        type="password"
-                        name="password_confirmation"
-                        autocomplete="new-password"
-                        v-model="form.password_confirmation"
-                        class="mt-1 block w-full"
-                        placeholder="Confirm password"
-                    />
+                    <Label for="password_confirmation" class="text-[#0F172A]">Confirm Password</Label>
+                    <div class="relative">
+                        <Input
+                            id="password_confirmation"
+                            :type="showConfirmPassword ? 'text' : 'password'"
+                            name="password_confirmation"
+                            autocomplete="new-password"
+                            v-model="form.password_confirmation"
+                            placeholder="Confirm password"
+                            class="h-11 rounded-lg border-slate-300 bg-white pr-10 text-[#0F172A] focus-visible:ring-[#2563EB]"
+                        />
+                        <button
+                            type="button"
+                            @click="showConfirmPassword = !showConfirmPassword"
+                            class="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 hover:text-slate-600"
+                            :aria-label="showConfirmPassword ? 'Hide password' : 'Show password'"
+                        >
+                            <EyeOff v-if="showConfirmPassword" class="h-4 w-4" />
+                            <Eye v-else class="h-4 w-4" />
+                        </button>
+                    </div>
                     <InputError :message="form.errors.password_confirmation" />
                 </div>
 
-                <Button type="submit" class="mt-4 w-full" :disabled="form.processing">
-                    <LoaderCircle v-if="form.processing" class="h-4 w-4 animate-spin" />
+                <Button
+                    type="submit"
+                    class="mt-2 h-11 w-full rounded-lg bg-[#2563EB] font-medium text-white hover:bg-[#1D4ED8]"
+                    :disabled="form.processing"
+                >
+                    <LoaderCircle v-if="form.processing" class="mr-2 h-4 w-4 animate-spin" />
                     Reset password
                 </Button>
             </div>
