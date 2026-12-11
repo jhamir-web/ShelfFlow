@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\CategoryController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -23,6 +24,9 @@ Route::middleware(['auth', 'verified', 'role:admin'])
         Route::get('dashboard', function () {
             return Inertia::render('admin/Dashboard');
         })->name('dashboard');
+
+        Route::resource('categories', CategoryController::class)
+            ->except(['create', 'show', 'edit']);
     });
 
 Route::middleware(['auth', 'verified', 'role:borrower'])
