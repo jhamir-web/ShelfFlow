@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BookCoverPreviewModal from '@/components/BookCoverPreviewModal.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import ShelfFlowLayout from '@/layouts/ShelfFlowLayout.vue';
@@ -67,6 +68,20 @@ const borrowError = computed(() => (page.props.errors as any)?.borrow as string 
 const search = ref(props.filters.search ?? '');
 const categoryId = ref(props.filters.category_id ?? '');
 const selectedBook = ref<Book | null>(null);
+const previewModal = ref<{ open: boolean; src: string | null; alt: string }>({
+    open: false,
+    src: null,
+    alt: '',
+});
+
+const openCoverPreview = (src: string | null, title: string) => {
+    if (!src) return;
+    previewModal.value = {
+        open: true,
+        src,
+        alt: `${title} cover`,
+    };
+};
 
 const borrowForm = useForm({
     book_id: 0,
@@ -181,9 +196,17 @@ const canRequest = (book: Book) =>
                     :key="book.id"
                     class="flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs transition-shadow hover:shadow-md"
                 >
-                    <div class="flex h-44 items-center justify-center bg-slate-100">
-                        <img v-if="book.cover_url" :src="book.cover_url" :alt="book.title" class="h-full w-full object-cover" />
-                        <BookOpen v-else class="h-12 w-12 text-slate-300" />
+                    <button
+                        v-if="book.cover_url"
+                        type="button"
+                        @click="openCoverPreview(book.cover_url, book.title)"
+                        :aria-label="`Preview cover for ${book.title}`"
+                        class="flex h-44 w-full cursor-zoom-in items-center justify-center overflow-hidden bg-slate-100 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[#2563EB]"
+                    >
+                        <img :src="book.cover_url" :alt="`${book.title} cover`" class="h-full w-full object-cover transition-transform duration-200 hover:scale-105" />
+                    </button>
+                    <div v-else class="flex h-44 items-center justify-center bg-slate-100">
+                        <BookOpen class="h-12 w-12 text-slate-300" />
                     </div>
                     <div class="flex flex-1 flex-col p-4">
                         <div class="flex items-start justify-between gap-2">
@@ -249,14 +272,21 @@ const canRequest = (book: Book) =>
             <div class="w-full max-w-lg rounded-xl border border-slate-200 bg-white p-6 shadow-xl">
                 <div class="flex items-start justify-between gap-4">
                     <div class="flex items-start gap-4">
-                        <div class="flex h-24 w-16 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-slate-100">
+                        <button
+                            v-if="selectedBook.cover_url"
+                            type="button"
+                            @click="openCoverPreview(selectedBook.cover_url, selectedBook.title)"
+                            :aria-label="`Preview cover for ${selectedBook.title}`"
+                            class="flex h-24 w-16 shrink-0 cursor-zoom-in items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-slate-100 transition-transform hover:scale-105 focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
+                        >
                             <img
-                                v-if="selectedBook.cover_url"
                                 :src="selectedBook.cover_url"
-                                :alt="selectedBook.title"
+                                :alt="`${selectedBook.title} cover`"
                                 class="h-full w-full object-cover"
                             />
-                            <BookOpen v-else class="h-6 w-6 text-slate-300" />
+                        </button>
+                        <div v-else class="flex h-24 w-16 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-slate-100">
+                            <BookOpen class="h-6 w-6 text-slate-300" />
                         </div>
                         <div>
                             <span class="inline-flex rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700">
@@ -295,5 +325,12 @@ const canRequest = (book: Book) =>
                 </div>
             </div>
         </div>
+
+        <BookCoverPreviewModal
+            :open="previewModal.open"
+            :src="previewModal.src"
+            :alt="previewModal.alt"
+            @close="previewModal.open = false"
+        />
     </ShelfFlowLayout>
 </template>

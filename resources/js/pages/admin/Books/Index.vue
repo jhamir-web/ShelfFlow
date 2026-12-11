@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BookCoverPreviewModal from '@/components/BookCoverPreviewModal.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -71,6 +72,20 @@ const showFormModal = ref(false);
 const editingBook = ref<Book | null>(null);
 const deletingBook = ref<Book | null>(null);
 const coverPreview = ref<string | null>(null);
+const previewModal = ref<{ open: boolean; src: string | null; alt: string }>({
+    open: false,
+    src: null,
+    alt: '',
+});
+
+const openCoverPreview = (src: string | null, title: string) => {
+    if (!src) return;
+    previewModal.value = {
+        open: true,
+        src,
+        alt: `${title} cover`,
+    };
+};
 
 const form = useForm({
     _method: 'POST',
@@ -299,14 +314,21 @@ const submitDelete = () => {
                             <tr v-for="book in books.data" :key="book.id" class="transition-colors hover:bg-slate-50/70">
                                 <td class="px-6 py-4">
                                     <div class="flex items-center gap-3.5">
-                                        <div class="flex h-12 w-9 shrink-0 items-center justify-center overflow-hidden rounded-md border border-slate-200 bg-slate-100">
+                                        <button
+                                            v-if="book.cover_url"
+                                            type="button"
+                                            @click="openCoverPreview(book.cover_url, book.title)"
+                                            :aria-label="`Preview cover for ${book.title}`"
+                                            class="flex h-12 w-9 shrink-0 cursor-zoom-in items-center justify-center overflow-hidden rounded-md border border-slate-200 bg-slate-100 transition-transform hover:scale-105 focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
+                                        >
                                             <img
-                                                v-if="book.cover_url"
                                                 :src="book.cover_url"
-                                                :alt="book.title"
+                                                :alt="`${book.title} cover`"
                                                 class="h-full w-full object-cover"
                                             />
-                                            <BookOpen v-else class="h-4 w-4 text-slate-400" />
+                                        </button>
+                                        <div v-else class="flex h-12 w-9 shrink-0 items-center justify-center overflow-hidden rounded-md border border-slate-200 bg-slate-100">
+                                            <BookOpen class="h-4 w-4 text-slate-400" />
                                         </div>
                                         <div class="min-w-0">
                                             <p class="truncate font-medium text-[#0F172A]">{{ book.title }}</p>
@@ -546,5 +568,12 @@ const submitDelete = () => {
                 </div>
             </div>
         </div>
+
+        <BookCoverPreviewModal
+            :open="previewModal.open"
+            :src="previewModal.src"
+            :alt="previewModal.alt"
+            @close="previewModal.open = false"
+        />
     </ShelfFlowLayout>
 </template>
