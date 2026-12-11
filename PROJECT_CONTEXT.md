@@ -14,7 +14,8 @@
   - 1.3: Database configuration (MariaDB)
   - 1.4: Finalize project setup
   - 1.5: Finalize project requirements
-- **Next Phase:** Authentication and role management
+  - 2.1: Authentication and role management
+- **Next Phase:** Categories and Book Management
 
 ## Roles & Modules
 - **Admin:** Dashboard, Book Management (CRUD, search, inventory), Categories, Borrower Management, Borrowing Requests, Return Requests, Overdue Books, Fine Management, Transaction History, Reports, Account Settings, Logout.
