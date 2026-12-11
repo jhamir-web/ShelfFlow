@@ -197,12 +197,13 @@ class BorrowingWorkflowTest extends TestCase
         $borrower = User::factory()->create();
         $category = Category::firstOrCreate(['name' => 'General']);
 
-        Book::create([
+        $bookWithCover = Book::create([
             'title' => 'Book With Cover',
             'isbn' => 'ISBN-COVER-1',
             'author' => 'Author A',
             'category_id' => $category->id,
-            'cover_image' => 'book-covers/sample.png',
+            'cover_image_mime' => 'image/png',
+            'cover_image_data' => base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='),
             'total_copies' => 2,
             'available_copies' => 2,
         ]);
@@ -212,7 +213,8 @@ class BorrowingWorkflowTest extends TestCase
             'isbn' => 'ISBN-NOCOVER-2',
             'author' => 'Author B',
             'category_id' => $category->id,
-            'cover_image' => null,
+            'cover_image_mime' => null,
+            'cover_image_data' => null,
             'total_copies' => 2,
             'available_copies' => 2,
         ]);
@@ -223,7 +225,7 @@ class BorrowingWorkflowTest extends TestCase
             ->assertInertia(fn ($page) => $page
                 ->has('books.data', 2)
                 ->where('books.data.0.title', 'Book With Cover')
-                ->where('books.data.0.cover_url', '/storage/book-covers/sample.png')
+                ->where('books.data.0.cover_url', fn ($url) => str_contains($url, "/books/{$bookWithCover->id}/cover"))
                 ->where('books.data.1.title', 'Book Without Cover')
                 ->where('books.data.1.cover_url', null)
             );

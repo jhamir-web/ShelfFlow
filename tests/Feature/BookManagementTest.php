@@ -62,10 +62,15 @@ class BookManagementTest extends TestCase
 
         $book = Book::where('isbn', '978-0132350884')->firstOrFail();
         $this->assertSame($category->id, $book->category->id);
-        $this->assertNotNull($book->cover_image);
-        Storage::disk('public')->assertExists($book->cover_image);
+        $this->assertSame('image/png', $book->cover_image_mime);
+        $this->assertNotNull($book->cover_image_data);
+        $this->assertStringContainsString("/books/{$book->id}/cover", (string) $book->cover_url);
 
-        $oldCover = $book->cover_image;
+        $this->actingAs($admin)
+            ->get("/books/{$book->id}/cover")
+            ->assertOk()
+            ->assertHeader('Content-Type', 'image/png');
+
         $newCover = UploadedFile::fake()->createWithContent('new-cover.png', $pngBytes);
 
         $this->actingAs($admin)
@@ -82,15 +87,58 @@ class BookManagementTest extends TestCase
 
         $book->refresh();
         $this->assertSame('Clean Code (2nd Ed)', $book->title);
-        Storage::disk('public')->assertMissing($oldCover);
-        Storage::disk('public')->assertExists($book->cover_image);
+        $this->assertSame('image/png', $book->cover_image_mime);
 
         $this->actingAs($admin)
             ->delete("/admin/books/{$book->id}")
             ->assertRedirect();
 
         $this->assertDatabaseMissing('books', ['id' => $book->id]);
-        Storage::disk('public')->assertMissing($book->cover_image);
+    }
+
+    public function test_invalid_cover_format_and_oversized_file_are_rejected_and_missing_cover_returns_404(): void
+    {
+        $admin = $this->createAdmin();
+        $category = Category::create(['name' => 'Tech']);
+
+        $bookWithoutCover = Book::create([
+            'title' => 'No Cover Book',
+            'isbn' => '978-0000000999',
+            'author' => 'Author',
+            'category_id' => $category->id,
+            'total_copies' => 1,
+            'available_copies' => 1,
+        ]);
+
+        $this->actingAs($admin)
+            ->get("/books/{$bookWithoutCover->id}/cover")
+            ->assertNotFound();
+
+        $pdfFile = UploadedFile::fake()->create('document.pdf', 100, 'application/pdf');
+        $this->actingAs($admin)
+            ->post('/admin/books', [
+                'title' => 'Bad Cover',
+                'isbn' => '978-0000000888',
+                'author' => 'Author',
+                'category_id' => $category->id,
+                'total_copies' => 1,
+                'available_copies' => 1,
+                'cover_image' => $pdfFile,
+            ])
+            ->assertSessionHasErrors('cover_image');
+
+        $oversized = UploadedFile::fake()->create('huge.png', 6000, 'image/png');
+        $this->actingAs($admin)
+            ->post('/admin/books', [
+                'title' => 'Huge Cover',
+                'isbn' => '978-0000000777',
+                'author' => 'Author',
+                'category_id' => $category->id,
+                'total_copies' => 1,
+                'available_copies' => 1,
+                'cover_image' => $oversized,
+            ])
+            ->assertSessionHasErrors('cover_image');
     }
 
     public function test_book_validation_enforces_unique_isbn_and_copy_limits(): void

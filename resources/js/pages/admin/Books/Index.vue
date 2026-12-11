@@ -476,7 +476,7 @@ const submitDelete = () => {
                         </div>
 
                         <div class="grid gap-1.5 sm:col-span-2">
-                            <Label for="book-cover">Cover Image <span class="text-xs font-normal text-slate-400">(JPG, PNG, WEBP, max 2MB)</span></Label>
+                            <Label for="book-cover">Cover Image <span class="text-xs font-normal text-slate-400">(JPG, PNG, WEBP, max 5MB)</span></Label>
                             <div class="flex items-center gap-4">
                                 <div class="flex h-16 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-slate-50">
                                     <img v-if="coverPreview" :src="coverPreview" alt="Cover preview" class="h-full w-full object-cover" />

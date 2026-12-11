@@ -7,7 +7,6 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
-use Illuminate\Support\Facades\Storage;
 
 class Book extends Model
 {
@@ -20,8 +19,14 @@ class Book extends Model
         'category_id',
         'description',
         'cover_image',
+        'cover_image_mime',
+        'cover_image_data',
         'total_copies',
         'available_copies',
+    ];
+
+    protected $hidden = [
+        'cover_image_data',
     ];
 
     protected $appends = [
@@ -40,11 +45,14 @@ class Book extends Model
 
     public function getCoverUrlAttribute(): ?string
     {
-        if (! $this->cover_image) {
+        if (! $this->cover_image_mime) {
             return null;
         }
 
-        return '/storage/'.ltrim($this->cover_image, '/');
+        return route('books.cover', [
+            'book' => $this->id,
+            'v' => $this->updated_at?->timestamp ?? 1,
+        ], false);
     }
 
     /**

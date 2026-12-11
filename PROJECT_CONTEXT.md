@@ -40,6 +40,7 @@
 - **Timezone:** `Asia/Manila`
 - **Duration Calculation:** Exclude issuance date from borrowing duration; exclude weekends from overdue fine calculations (no automatic public holiday exclusions).
 - **Fine Payments:** Admin manually records cash fine payments.
+- **Book Covers:** Stored in MariaDB `LONGBLOB` (`books.cover_image_data` + `cover_image_mime`) and served via `/books/{book}/cover`.
 
 ## Design (Modern Navy Theme)
 - **Navy:** `#0F172A`

@@ -7,7 +7,6 @@ use App\Models\Book;
 use App\Models\Category;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -21,6 +20,11 @@ class BookController extends Controller
         $availability = $request->query('availability', '');
 
         $books = Book::query()
+            ->select([
+                'id', 'title', 'isbn', 'author', 'publisher', 'publication_year',
+                'category_id', 'description', 'cover_image', 'cover_image_mime',
+                'total_copies', 'available_copies', 'created_at', 'updated_at',
+            ])
             ->with('category:id,name')
             ->when($search !== '', function ($query) use ($search) {
                 $query->where(function ($q) use ($search) {
@@ -65,11 +69,14 @@ class BookController extends Controller
             'description' => ['nullable', 'string', 'max:2000'],
             'total_copies' => ['required', 'integer', 'min:1'],
             'available_copies' => ['required', 'integer', 'min:0', 'lte:total_copies'],
-            'cover_image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'cover_image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
         ]);
 
         if ($request->hasFile('cover_image')) {
-            $validated['cover_image'] = $request->file('cover_image')->store('book-covers', 'public');
+            $file = $request->file('cover_image');
+            $validated['cover_image_data'] = file_get_contents($file->getRealPath());
+            $validated['cover_image_mime'] = $file->getMimeType();
+            $validated['cover_image'] = null;
         }
 
         Book::create($validated);
@@ -89,14 +96,14 @@ class BookController extends Controller
             'description' => ['nullable', 'string', 'max:2000'],
             'total_copies' => ['required', 'integer', 'min:1'],
             'available_copies' => ['required', 'integer', 'min:0', 'lte:total_copies'],
-            'cover_image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'cover_image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
         ]);
 
         if ($request->hasFile('cover_image')) {
-            if ($book->cover_image) {
-                Storage::disk('public')->delete($book->cover_image);
-            }
-            $validated['cover_image'] = $request->file('cover_image')->store('book-covers', 'public');
+            $file = $request->file('cover_image');
+            $validated['cover_image_data'] = file_get_contents($file->getRealPath());
+            $validated['cover_image_mime'] = $file->getMimeType();
+            $validated['cover_image'] = null;
         } else {
             unset($validated['cover_image']);
         }
@@ -112,10 +119,6 @@ class BookController extends Controller
             return back()->withErrors([
                 'delete' => 'Cannot delete a book with active borrowing records.',
             ]);
-        }
-
-        if ($book->cover_image) {
-            Storage::disk('public')->delete($book->cover_image);
         }
 
         $book->delete();

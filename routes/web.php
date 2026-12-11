@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\BookController;
 use App\Http\Controllers\Admin\BorrowingController as AdminBorrowingController;
 use App\Http\Controllers\Admin\CategoryController;
+use App\Http\Controllers\BookCoverController;
 use App\Http\Controllers\Borrower\BorrowingController as BorrowerBorrowingController;
 use App\Http\Controllers\Borrower\BrowseBookController;
 use Illuminate\Http\Request;
@@ -12,6 +13,10 @@ use Inertia\Inertia;
 Route::get('/', function () {
     return Inertia::render('Welcome');
 })->name('home');
+
+Route::get('books/{book}/cover', BookCoverController::class)
+    ->middleware('auth')
+    ->name('books.cover');
 
 Route::get('dashboard', function (Request $request) {
     if ($request->user()->isAdmin()) {

@@ -19,6 +19,11 @@ class BrowseBookController extends Controller
         $categoryId = $request->query('category_id', '');
 
         $books = Book::query()
+            ->select([
+                'id', 'title', 'isbn', 'author', 'publisher', 'publication_year',
+                'category_id', 'description', 'cover_image', 'cover_image_mime',
+                'total_copies', 'available_copies', 'created_at', 'updated_at',
+            ])
             ->with('category:id,name')
             ->when($search !== '', function ($query) use ($search) {
                 $query->where(function ($q) use ($search) {
