@@ -44,7 +44,7 @@ class Book extends Model
             return null;
         }
 
-        return Storage::disk('public')->url($this->cover_image);
+        return '/storage/'.ltrim($this->cover_image, '/');
     }
 
     /**

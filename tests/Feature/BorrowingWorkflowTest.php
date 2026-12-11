@@ -191,4 +191,41 @@ class BorrowingWorkflowTest extends TestCase
         $this->actingAs($admin)->get('/borrower/books')->assertForbidden();
         $this->actingAs($admin)->get('/borrower/borrowings')->assertForbidden();
     }
+
+    public function test_borrower_book_browsing_includes_cover_url_and_null_placeholder(): void
+    {
+        $borrower = User::factory()->create();
+        $category = Category::firstOrCreate(['name' => 'General']);
+
+        Book::create([
+            'title' => 'Book With Cover',
+            'isbn' => 'ISBN-COVER-1',
+            'author' => 'Author A',
+            'category_id' => $category->id,
+            'cover_image' => 'book-covers/sample.png',
+            'total_copies' => 2,
+            'available_copies' => 2,
+        ]);
+
+        Book::create([
+            'title' => 'Book Without Cover',
+            'isbn' => 'ISBN-NOCOVER-2',
+            'author' => 'Author B',
+            'category_id' => $category->id,
+            'cover_image' => null,
+            'total_copies' => 2,
+            'available_copies' => 2,
+        ]);
+
+        $this->actingAs($borrower)
+            ->get('/borrower/books')
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->has('books.data', 2)
+                ->where('books.data.0.title', 'Book With Cover')
+                ->where('books.data.0.cover_url', '/storage/book-covers/sample.png')
+                ->where('books.data.1.title', 'Book Without Cover')
+                ->where('books.data.1.cover_url', null)
+            );
+    }
 }

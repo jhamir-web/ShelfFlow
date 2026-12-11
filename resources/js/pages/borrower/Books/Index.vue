@@ -248,12 +248,23 @@ const canRequest = (book: Book) =>
         <div v-if="selectedBook" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs">
             <div class="w-full max-w-lg rounded-xl border border-slate-200 bg-white p-6 shadow-xl">
                 <div class="flex items-start justify-between gap-4">
-                    <div>
-                        <span class="inline-flex rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700">
-                            {{ selectedBook.category?.name ?? 'General' }}
-                        </span>
-                        <h2 class="mt-2 text-xl font-bold text-[#0F172A]">{{ selectedBook.title }}</h2>
-                        <p class="text-sm text-slate-600">by {{ selectedBook.author }}</p>
+                    <div class="flex items-start gap-4">
+                        <div class="flex h-24 w-16 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-slate-100">
+                            <img
+                                v-if="selectedBook.cover_url"
+                                :src="selectedBook.cover_url"
+                                :alt="selectedBook.title"
+                                class="h-full w-full object-cover"
+                            />
+                            <BookOpen v-else class="h-6 w-6 text-slate-300" />
+                        </div>
+                        <div>
+                            <span class="inline-flex rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700">
+                                {{ selectedBook.category?.name ?? 'General' }}
+                            </span>
+                            <h2 class="mt-2 text-xl font-bold text-[#0F172A]">{{ selectedBook.title }}</h2>
+                            <p class="text-sm text-slate-600">by {{ selectedBook.author }}</p>
+                        </div>
                     </div>
                     <button type="button" @click="selectedBook = null" class="rounded-lg p-1 text-slate-400 hover:bg-slate-100">
                         <X class="h-5 w-5" />
