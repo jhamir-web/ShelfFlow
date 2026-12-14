@@ -5,53 +5,31 @@
 - **Tagline:** Borrow smarter. Read more.
 - **Stack:** Laravel 12, Vue 3, Inertia 2, Tailwind CSS 3, Vite 6
 - **Database:** XAMPP MariaDB (`library_management`)
-- **Deadline:** December 18, 2026 (development excludes weekends)
+- **Timezone:** `Asia/Manila`
+- **Deadline:** December 18, 2026
 
-## Progress
-- **Completed Phases:**
-  - 1.1: Environment preparation
-  - 1.2: VILT project initialization
-  - 1.3: Database configuration (MariaDB)
-  - 1.4: Finalize project setup
-  - 1.5: Finalize project requirements
-  - 2.1: Authentication and role management
-  - 2.2: Authentication UI (refined)
-  - 2.3: Shared Dashboard Layout
-  - 3.1: Admin Category Management
-  - 3.2: Admin Book Management
-  - 4.1: Borrowing Requests and Admin Approval
-  - 4.2: Return Management and Fine Calculation
-- **Next Phase:** Dashboards, Borrower Management, and Reports
+## Completed Modules & Status
+- **Authentication & Roles:** Laravel Auth + `users.role` (`admin` / `borrower`), `users.is_active`, `EnsureUserHasRole` (`role` middleware), borrower-only public registration, `app:create-admin` command, Modern Navy split-screen Auth UI, logout redirecting to `/login`, inactive-account login/route blocking.
+- **Shared Layout:** `ShelfFlowLayout.vue` (collapsible `#0F172A` sidebar, mobile drawer, role-based navigation, borrower notification bell).
+- **Dashboards:** `Admin\DashboardController@index` (`admin/Dashboard.vue`) and `Borrower\DashboardController@index` (`borrower/Dashboard.vue`) with database-backed statistics.
+- **Categories & Books:** `Admin\CategoryController` (`admin/Categories/Index.vue`), `Admin\BookController` (`admin/Books/Index.vue`, MariaDB `LONGBLOB` covers via `/books/{book}/cover`, `BookCoverPreviewModal.vue`).
+- **Borrower Management:** `Admin\BorrowerController` (`admin/Borrowers/Index.vue`, `Show.vue`) — list, search, filter, details, activate/deactivate with confirmation modal and self-deactivation guard.
+- **Borrowing & Active Borrowings:** `Borrower\BrowseBookController`, `Borrower\BorrowingController`, `Admin\BorrowingController` (`admin/Borrowings/Index.vue`, `Active.vue`), `borrower/Borrowings/Index.vue`, `History.vue`, `WorkingDayCalculator` (3 working days excluding weekends, max 3 active borrowings).
+- **Return Inspection, Fines & Book Charges:** `Admin\ReturnController` (`admin/Returns/Index.vue` with Good/Damaged/Lost inspection modal), `Admin\FineController`, `Borrower\FineController` (₱5/working day overdue fine), `Admin\BookChargeController`, `Borrower\BookChargeController` (`admin/Charges/Index.vue`, `borrower/Charges/Index.vue`).
+- **Admin Reports:** `Admin\ReportController` (`admin/Reports/Index.vue`) — date-range filtered borrowing volume, fines/charges collected & outstanding, inventory & condition summary.
+- **Borrower Notifications:** `NotificationService`, `Borrower\NotificationController` (`borrower/Notifications/Index.vue`), unread bell badge, duplicate-safe due-soon & overdue reminders.
 
-## Roles & Modules
-- **Admin:** Dashboard, Book Management (CRUD, search, inventory), Categories, Borrower Management, Borrowing Requests, Return Requests, Overdue Books, Fine Management, Transaction History, Reports, Account Settings, Logout.
-- **Borrower:** Dashboard, Browse/Search/Filter Books, My Borrowed Books, My Requests, Borrowing History, My Fines, Notifications, My Profile, Logout.
+## Verification
+- **Automated Tests:** `php artisan test` — **74 passed (519 assertions)**.
+- **Production Build:** `npm.cmd run build` — **succeeded**.
 
 ## Business Rules
-- Maximum 3 active borrowed books per borrower.
-- Borrowing duration: 3 working days (excluding weekends).
-- Public registration creates Borrower accounts only; Admin accounts cannot be publicly registered.
-- Admin approval is required before issuing books; Admin confirmation is required for physical returns.
-- Support multiple copies per book: decrease available quantity upon approval/issuance; increase upon confirmed return.
-- Fine: PHP 5 per overdue book per day.
-- Block new borrowing requests when unpaid fines exist; borrowers with unpaid fines can still return books and access their accounts.
-- Track borrowing status separately from fine payment status.
-
-## Implementation Defaults
-- **Timezone:** `Asia/Manila`
-- **Duration Calculation:** Exclude issuance date from borrowing duration; exclude weekends from overdue fine calculations (no automatic public holiday exclusions).
-- **Fine Payments:** Admin manually records cash fine payments.
-- **Book Covers:** Stored in MariaDB `LONGBLOB` (`books.cover_image_data` + `cover_image_mime`) and served via `/books/{book}/cover`.
+- Maximum 3 active borrowed books per borrower; 3 working days duration (excluding weekends).
+- Fine: ₱5 per overdue book per working day (excluding weekends and due date).
+- Admin approval required before issuing books; Admin confirmation required for physical returns.
+- Good return restores 1 available copy; Damaged/Lost returns do not restore inventory and record a separate `BookCharge`.
+- Unpaid fines or book charges and deactivated accounts block new borrowing requests.
+- Public registration creates Borrower accounts only; Admin manually records cash payments.
 
 ## Design (Modern Navy Theme)
-- **Navy:** `#0F172A`
-- **Primary:** `#2563EB`
-- **Accent:** `#60A5FA`
-- **Background:** `#F1F5F9`
-- **Surface:** `#FFFFFF`
-
-## Development Rules
-- Build one module at a time.
-- Reuse existing components.
-- Avoid unnecessary dependencies.
-- Test before proceeding.
+- **Navy:** `#0F172A` | **Primary:** `#2563EB` | **Accent:** `#60A5FA` | **Background:** `#F1F5F9` | **Surface:** `#FFFFFF`

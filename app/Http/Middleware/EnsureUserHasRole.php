@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Symfony\Component\HttpFoundation\Response;
 
 class EnsureUserHasRole
@@ -19,6 +20,16 @@ class EnsureUserHasRole
 
         if (! $user || ! in_array($user->role, $roles, true)) {
             abort(403, 'Unauthorized action.');
+        }
+
+        if (! $user->is_active) {
+            Auth::logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+
+            return redirect()->route('login')->withErrors([
+                'email' => 'Your ShelfFlow account has been deactivated. Please contact the library administrator for assistance.',
+            ]);
         }
 
         return $next($request);

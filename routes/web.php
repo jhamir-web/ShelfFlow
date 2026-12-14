@@ -1,14 +1,21 @@
 <?php
 
+use App\Http\Controllers\Admin\BookChargeController as AdminBookChargeController;
 use App\Http\Controllers\Admin\BookController;
+use App\Http\Controllers\Admin\BorrowerController as AdminBorrowerController;
 use App\Http\Controllers\Admin\BorrowingController as AdminBorrowingController;
 use App\Http\Controllers\Admin\CategoryController;
+use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
 use App\Http\Controllers\Admin\FineController as AdminFineController;
+use App\Http\Controllers\Admin\ReportController as AdminReportController;
 use App\Http\Controllers\Admin\ReturnController as AdminReturnController;
 use App\Http\Controllers\BookCoverController;
+use App\Http\Controllers\Borrower\BookChargeController as BorrowerBookChargeController;
 use App\Http\Controllers\Borrower\BorrowingController as BorrowerBorrowingController;
 use App\Http\Controllers\Borrower\BrowseBookController;
+use App\Http\Controllers\Borrower\DashboardController as BorrowerDashboardController;
 use App\Http\Controllers\Borrower\FineController as BorrowerFineController;
+use App\Http\Controllers\Borrower\NotificationController as BorrowerNotificationController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -33,9 +40,7 @@ Route::middleware(['auth', 'verified', 'role:admin'])
     ->prefix('admin')
     ->name('admin.')
     ->group(function () {
-        Route::get('dashboard', function () {
-            return Inertia::render('admin/Dashboard');
-        })->name('dashboard');
+        Route::get('dashboard', [AdminDashboardController::class, 'index'])->name('dashboard');
 
         Route::resource('books', BookController::class)
             ->except(['create', 'show', 'edit']);
@@ -43,7 +48,12 @@ Route::middleware(['auth', 'verified', 'role:admin'])
         Route::resource('categories', CategoryController::class)
             ->except(['create', 'show', 'edit']);
 
+        Route::get('borrowers', [AdminBorrowerController::class, 'index'])->name('borrowers.index');
+        Route::get('borrowers/{borrower}', [AdminBorrowerController::class, 'show'])->name('borrowers.show');
+        Route::post('borrowers/{borrower}/toggle-status', [AdminBorrowerController::class, 'toggleStatus'])->name('borrowers.toggle-status');
+
         Route::get('borrowings', [AdminBorrowingController::class, 'index'])->name('borrowings.index');
+        Route::get('active-borrowings', [AdminBorrowingController::class, 'active'])->name('borrowings.active');
         Route::post('borrowings/{borrowing}/approve', [AdminBorrowingController::class, 'approve'])->name('borrowings.approve');
         Route::post('borrowings/{borrowing}/reject', [AdminBorrowingController::class, 'reject'])->name('borrowings.reject');
 
@@ -52,22 +62,30 @@ Route::middleware(['auth', 'verified', 'role:admin'])
 
         Route::get('fines', [AdminFineController::class, 'index'])->name('fines.index');
         Route::post('fines/{fine}/pay', [AdminFineController::class, 'markPaid'])->name('fines.pay');
+
+        Route::get('charges', [AdminBookChargeController::class, 'index'])->name('charges.index');
+        Route::post('charges/{charge}/pay', [AdminBookChargeController::class, 'markPaid'])->name('charges.pay');
+
+        Route::get('reports', [AdminReportController::class, 'index'])->name('reports.index');
     });
 
 Route::middleware(['auth', 'verified', 'role:borrower'])
     ->prefix('borrower')
     ->name('borrower.')
     ->group(function () {
-        Route::get('dashboard', function () {
-            return Inertia::render('borrower/Dashboard');
-        })->name('dashboard');
+        Route::get('dashboard', [BorrowerDashboardController::class, 'index'])->name('dashboard');
 
         Route::get('books', [BrowseBookController::class, 'index'])->name('books.index');
         Route::get('borrowings', [BorrowerBorrowingController::class, 'index'])->name('borrowings.index');
+        Route::get('history', [BorrowerBorrowingController::class, 'history'])->name('history.index');
         Route::post('borrowings', [BorrowerBorrowingController::class, 'store'])->name('borrowings.store');
         Route::post('borrowings/{borrowing}/return-request', [BorrowerBorrowingController::class, 'requestReturn'])->name('borrowings.return-request');
         Route::delete('borrowings/{borrowing}', [BorrowerBorrowingController::class, 'destroy'])->name('borrowings.destroy');
         Route::get('fines', [BorrowerFineController::class, 'index'])->name('fines.index');
+        Route::get('charges', [BorrowerBookChargeController::class, 'index'])->name('charges.index');
+        Route::get('notifications', [BorrowerNotificationController::class, 'index'])->name('notifications.index');
+        Route::post('notifications/{notification}/read', [BorrowerNotificationController::class, 'markAsRead'])->name('notifications.read');
+        Route::post('notifications/read-all', [BorrowerNotificationController::class, 'markAllAsRead'])->name('notifications.read-all');
     });
 
 require __DIR__.'/settings.php';

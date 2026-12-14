@@ -49,6 +49,7 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'is_active' => 'boolean',
         ];
     }
 
@@ -70,6 +71,33 @@ class User extends Authenticatable
     public function fines(): HasMany
     {
         return $this->hasMany(Fine::class);
+    }
+
+    public function bookCharges(): HasMany
+    {
+        return $this->hasMany(BookCharge::class);
+    }
+
+    public function notifications(): HasMany
+    {
+        return $this->hasMany(Notification::class);
+    }
+
+    public function hasUnpaidBookCharges(): bool
+    {
+        if (! Schema::hasTable('book_charges')) {
+            return false;
+        }
+
+        return DB::table('book_charges')
+            ->where('user_id', $this->id)
+            ->where('status', BookCharge::STATUS_UNPAID)
+            ->exists();
+    }
+
+    public function hasAnyUnpaidCharges(): bool
+    {
+        return $this->hasUnpaidFines() || $this->hasUnpaidBookCharges();
     }
 
     /**

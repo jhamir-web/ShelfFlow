@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Borrower;
 use App\Http\Controllers\Controller;
 use App\Models\Book;
 use App\Models\Borrowing;
+use App\Services\NotificationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -38,7 +39,7 @@ class BorrowingController extends Controller
         ]);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request, NotificationService $notifications): RedirectResponse
     {
         $validated = $request->validate([
             'book_id' => ['required', 'integer', 'exists:books,id'],
@@ -46,9 +47,9 @@ class BorrowingController extends Controller
 
         $user = $request->user();
 
-        if ($user->hasUnpaidFines()) {
+        if ($user->hasAnyUnpaidCharges()) {
             return back()->withErrors([
-                'borrow' => 'You cannot submit new borrowing requests while you have unpaid fines.',
+                'borrow' => 'You cannot submit new borrowing requests while you have unpaid fines or book charges.',
             ]);
         }
 
@@ -87,6 +88,13 @@ class BorrowingController extends Controller
             'status' => Borrowing::STATUS_PENDING,
             'requested_at' => now(),
         ]);
+
+        $notifications->notify(
+            $user->id,
+            'borrowing_requested',
+            'Borrowing Request Submitted',
+            "Your request to borrow \"{$book->title}\" has been submitted and is awaiting admin approval."
+        );
 
         return back()->with('success', 'Borrowing request submitted successfully.');
     }
@@ -132,5 +140,45 @@ class BorrowingController extends Controller
         ]);
 
         return back()->with('success', 'Return request submitted. Please bring the book to the library for confirmation.');
+    }
+
+    public function history(Request $request): Response
+    {
+        $status = (string) $request->query('status', '');
+        $search = trim((string) $request->query('search', ''));
+        $todayStart = now('Asia/Manila')->startOfDay();
+
+        $borrowings = $request->user()
+            ->borrowings()
+            ->with(['book:id,title,author,isbn,cover_image,cover_image_mime'])
+            ->when($status === 'overdue', fn ($q) => $q->where('status', Borrowing::STATUS_APPROVED)->whereNotNull('due_date')->where('due_date', '<', $todayStart))
+            ->when($status !== '' && $status !== 'overdue', fn ($q) => $q->where('status', $status))
+            ->when($search !== '', function ($query) use ($search) {
+                $query->whereHas('book', fn ($bq) => $bq->where('title', 'like', "%{$search}%")->orWhere('isbn', 'like', "%{$search}%"));
+            })
+            ->latest('requested_at')
+            ->paginate(10)
+            ->withQueryString()
+            ->through(function (Borrowing $b) use ($todayStart) {
+                return [
+                    'id' => $b->id,
+                    'status' => $b->status,
+                    'return_status' => $b->return_status,
+                    'requested_at' => $b->requested_at?->toIso8601String(),
+                    'borrowed_at' => $b->borrowed_at?->toIso8601String(),
+                    'due_date' => $b->due_date?->toIso8601String(),
+                    'returned_at' => $b->returned_at?->toIso8601String(),
+                    'is_overdue' => $b->status === Borrowing::STATUS_APPROVED && $b->due_date !== null && $b->due_date->lt($todayStart),
+                    'book' => $b->book,
+                ];
+            });
+
+        return Inertia::render('borrower/Borrowings/History', [
+            'borrowings' => $borrowings,
+            'filters' => [
+                'status' => $status,
+                'search' => $search,
+            ],
+        ]);
     }
 }

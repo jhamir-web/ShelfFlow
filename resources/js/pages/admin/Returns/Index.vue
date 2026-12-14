@@ -1,10 +1,12 @@
 <script setup lang="ts">
+import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import ShelfFlowLayout from '@/layouts/ShelfFlowLayout.vue';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
-import { CheckCircle2, RotateCcw, Search } from 'lucide-vue-next';
+import { CheckCircle2, LoaderCircle, RotateCcw, Search, X } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
 
 interface ReturnItem {
@@ -52,10 +54,7 @@ interface Props {
 
 const props = defineProps<Props>();
 
-const breadcrumbs: BreadcrumbItem[] = [
-    { title: 'Admin', href: route('admin.dashboard') },
-    { title: 'Return Management' },
-];
+const breadcrumbs: BreadcrumbItem[] = [{ title: 'Admin', href: route('admin.dashboard') }, { title: 'Return Management' }];
 
 const page = usePage();
 const flashSuccess = computed(() => (page.props.flash as any)?.success as string | undefined);
@@ -63,7 +62,14 @@ const returnError = computed(() => (page.props.errors as any)?.return as string 
 
 const filter = ref(props.filters.filter ?? 'requested');
 const search = ref(props.filters.search ?? '');
-const confirmForm = useForm({});
+const inspectingItem = ref<ReturnItem | null>(null);
+
+const confirmForm = useForm({
+    condition: 'good' as 'good' | 'damaged' | 'lost',
+    penalty_amount: '',
+    reason: '',
+    inspection_notes: '',
+});
 
 const applyFilters = () => {
     router.get(
@@ -76,8 +82,22 @@ const applyFilters = () => {
     );
 };
 
-const confirmReturn = (id: number) => {
-    confirmForm.post(route('admin.returns.confirm', id), { preserveScroll: true });
+const openInspectModal = (item: ReturnItem) => {
+    inspectingItem.value = item;
+    confirmForm.reset();
+    confirmForm.condition = 'good';
+    confirmForm.clearErrors();
+};
+
+const submitConfirmReturn = () => {
+    if (!inspectingItem.value) return;
+
+    confirmForm.post(route('admin.returns.confirm', inspectingItem.value.id), {
+        preserveScroll: true,
+        onSuccess: () => {
+            inspectingItem.value = null;
+        },
+    });
 };
 
 const formatDate = (value: string | null) => {
@@ -102,7 +122,7 @@ const formatDate = (value: string | null) => {
                 {{ returnError }}
             </div>
 
-            <div class="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-xs sm:flex-row sm:items-center">
+            <div class="shadow-xs flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 sm:flex-row sm:items-center">
                 <form @submit.prevent="applyFilters" class="flex flex-1 flex-wrap items-center gap-2.5">
                     <div class="relative min-w-[220px] flex-1">
                         <Search class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -123,13 +143,11 @@ const formatDate = (value: string | null) => {
                         <option value="confirmed">Confirmed Returns</option>
                         <option value="all">All Active & Returned</option>
                     </select>
-                    <Button type="submit" variant="outline" class="h-10 rounded-lg border-slate-300 text-slate-700">
-                        Filter
-                    </Button>
+                    <Button type="submit" variant="outline" class="h-10 rounded-lg border-slate-300 text-slate-700"> Filter </Button>
                 </form>
             </div>
 
-            <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs">
+            <div class="shadow-xs overflow-hidden rounded-xl border border-slate-200 bg-white">
                 <div v-if="borrowings.data.length === 0" class="flex flex-col items-center justify-center px-6 py-16 text-center">
                     <RotateCcw class="h-10 w-10 text-slate-300" />
                     <h3 class="mt-4 text-base font-semibold text-[#0F172A]">No return records found</h3>
@@ -176,9 +194,7 @@ const formatDate = (value: string | null) => {
                                     </span>
                                 </td>
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-700">
-                                    <span v-if="item.fine" class="font-medium text-red-600">
-                                        ₱{{ item.fine.amount }} ({{ item.fine.status }})
-                                    </span>
+                                    <span v-if="item.fine" class="font-medium text-red-600"> ₱{{ item.fine.amount }} ({{ item.fine.status }}) </span>
                                     <span v-else class="text-slate-400">—</span>
                                 </td>
                                 <td class="whitespace-nowrap px-6 py-4 text-right">
@@ -186,12 +202,11 @@ const formatDate = (value: string | null) => {
                                         v-if="item.status === 'approved'"
                                         type="button"
                                         size="sm"
-                                        :disabled="confirmForm.processing"
-                                        @click="confirmReturn(item.id)"
+                                        @click="openInspectModal(item)"
                                         class="h-8 rounded-lg bg-[#2563EB] px-3 text-xs text-white hover:bg-[#1D4ED8]"
                                     >
                                         <CheckCircle2 class="mr-1.5 h-3.5 w-3.5" />
-                                        Confirm Return
+                                        Inspect & Confirm
                                     </Button>
                                     <span v-else class="text-xs text-slate-400">Returned {{ formatDate(item.returned_at) }}</span>
                                 </td>
@@ -200,7 +215,10 @@ const formatDate = (value: string | null) => {
                     </table>
                 </div>
 
-                <div v-if="borrowings.links.length > 3" class="flex flex-wrap items-center justify-end gap-1 border-t border-slate-200 bg-slate-50/60 px-6 py-3.5">
+                <div
+                    v-if="borrowings.links.length > 3"
+                    class="flex flex-wrap items-center justify-end gap-1 border-t border-slate-200 bg-slate-50/60 px-6 py-3.5"
+                >
                     <template v-for="link in borrowings.links" :key="link.label">
                         <Link
                             v-if="link.url"
@@ -216,6 +234,92 @@ const formatDate = (value: string | null) => {
                         <span v-else class="rounded-lg border border-slate-200 bg-slate-100 px-3 py-1.5 text-xs text-slate-400" v-html="link.label" />
                     </template>
                 </div>
+            </div>
+        </div>
+
+        <!-- Return Inspection Modal -->
+        <div
+            v-if="inspectingItem"
+            class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs"
+        >
+            <div class="w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-xl">
+                <div class="mb-4 flex items-center justify-between">
+                    <div>
+                        <h2 class="text-lg font-semibold text-[#0F172A]">Inspect & Confirm Return</h2>
+                        <p class="text-xs text-slate-500">{{ inspectingItem.book.title }} • {{ inspectingItem.user.name }}</p>
+                    </div>
+                    <button type="button" @click="inspectingItem = null" class="rounded-lg p-1 text-slate-400 hover:bg-slate-100">
+                        <X class="h-5 w-5" />
+                    </button>
+                </div>
+
+                <form @submit.prevent="submitConfirmReturn" class="space-y-4">
+                    <div class="grid gap-1.5">
+                        <Label for="return-condition">Book Condition</Label>
+                        <select
+                            id="return-condition"
+                            v-model="confirmForm.condition"
+                            class="h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm text-[#0F172A] focus:border-[#2563EB] focus:outline-none"
+                        >
+                            <option value="good">Good (Restore 1 available copy)</option>
+                            <option value="damaged">Damaged (Do not restore copy)</option>
+                            <option value="lost">Lost (Do not restore copy)</option>
+                        </select>
+                        <InputError :message="confirmForm.errors.condition" />
+                    </div>
+
+                    <template v-if="confirmForm.condition !== 'good'">
+                        <div class="grid gap-1.5">
+                            <Label for="penalty-amount">Penalty Amount (₱)</Label>
+                            <Input
+                                id="penalty-amount"
+                                v-model="confirmForm.penalty_amount"
+                                type="number"
+                                step="0.01"
+                                min="0"
+                                required
+                                placeholder="e.g. 250.00"
+                                class="h-10 rounded-lg border-slate-300"
+                            />
+                            <InputError :message="confirmForm.errors.penalty_amount" />
+                        </div>
+
+                        <div class="grid gap-1.5">
+                            <Label for="charge-reason">Reason / Description</Label>
+                            <textarea
+                                id="charge-reason"
+                                v-model="confirmForm.reason"
+                                rows="2"
+                                required
+                                placeholder="Describe the damage or loss..."
+                                class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-[#0F172A] focus:border-[#2563EB] focus:outline-none"
+                            />
+                            <InputError :message="confirmForm.errors.reason" />
+                        </div>
+                    </template>
+
+                    <div class="grid gap-1.5">
+                        <Label for="inspection-notes">Inspection Notes <span class="text-xs font-normal text-slate-400">(optional)</span></Label>
+                        <textarea
+                            id="inspection-notes"
+                            v-model="confirmForm.inspection_notes"
+                            rows="2"
+                            placeholder="Optional notes..."
+                            class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-[#0F172A] focus:border-[#2563EB] focus:outline-none"
+                        />
+                        <InputError :message="confirmForm.errors.inspection_notes" />
+                    </div>
+
+                    <div class="flex justify-end gap-2 pt-2">
+                        <Button type="button" variant="outline" @click="inspectingItem = null" class="rounded-lg border-slate-300">
+                            Cancel
+                        </Button>
+                        <Button type="submit" :disabled="confirmForm.processing" class="rounded-lg bg-[#2563EB] text-white hover:bg-[#1D4ED8]">
+                            <LoaderCircle v-if="confirmForm.processing" class="mr-2 h-4 w-4 animate-spin" />
+                            Confirm Return
+                        </Button>
+                    </div>
+                </form>
             </div>
         </div>
     </ShelfFlowLayout>

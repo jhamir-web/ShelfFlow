@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Book;
 use App\Models\Borrowing;
+use App\Services\NotificationService;
 use App\Services\WorkingDayCalculator;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -53,11 +54,11 @@ class BorrowingController extends Controller
         ]);
     }
 
-    public function approve(Request $request, Borrowing $borrowing, WorkingDayCalculator $calculator): RedirectResponse
+    public function approve(Request $request, Borrowing $borrowing, WorkingDayCalculator $calculator, NotificationService $notifications): RedirectResponse
     {
         $admin = $request->user();
 
-        DB::transaction(function () use ($borrowing, $admin, $calculator) {
+        DB::transaction(function () use ($borrowing, $admin, $calculator, $notifications) {
             $lockedBorrowing = Borrowing::query()
                 ->whereKey($borrowing->id)
                 ->lockForUpdate()
@@ -109,12 +110,20 @@ class BorrowingController extends Controller
                 'borrowed_at' => $issuedAt,
                 'due_date' => $calculator->addWorkingDays($issuedAt, 3),
             ]);
+
+            $dueFormatted = $lockedBorrowing->due_date->timezone('Asia/Manila')->format('M d, Y');
+            $notifications->notify(
+                $borrower->id,
+                'borrowing_approved',
+                'Borrowing Request Approved & Issued',
+                "Your request for \"{$lockedBook->title}\" has been approved and issued. Due date: {$dueFormatted}."
+            );
         });
 
         return back()->with('success', 'Borrowing request approved and book issued.');
     }
 
-    public function reject(Request $request, Borrowing $borrowing): RedirectResponse
+    public function reject(Request $request, Borrowing $borrowing, NotificationService $notifications): RedirectResponse
     {
         if ($borrowing->status !== Borrowing::STATUS_PENDING) {
             return back()->withErrors([
@@ -127,6 +136,59 @@ class BorrowingController extends Controller
             'approved_by' => $request->user()->id,
         ]);
 
+        $bookTitle = $borrowing->book?->title ?? 'requested book';
+        $notifications->notify(
+            $borrowing->user_id,
+            'borrowing_rejected',
+            'Borrowing Request Rejected',
+            "Your request to borrow \"{$bookTitle}\" was rejected."
+        );
+
         return back()->with('success', 'Borrowing request rejected.');
+    }
+
+    public function active(Request $request): Response
+    {
+        $search = trim((string) $request->query('search', ''));
+        $filter = (string) $request->query('filter', '');
+        $todayStart = now('Asia/Manila')->startOfDay();
+
+        $borrowings = Borrowing::query()
+            ->with([
+                'user:id,name,email',
+                'book:id,title,author,isbn',
+            ])
+            ->where('status', Borrowing::STATUS_APPROVED)
+            ->when($filter === 'overdue', fn ($q) => $q->whereNotNull('due_date')->where('due_date', '<', $todayStart))
+            ->when($filter === 'on_time', fn ($q) => $q->where(fn ($dq) => $dq->whereNull('due_date')->orWhere('due_date', '>=', $todayStart)))
+            ->when($search !== '', function ($query) use ($search) {
+                $query->where(function ($q) use ($search) {
+                    $q->whereHas('user', fn ($uq) => $uq->where('name', 'like', "%{$search}%")->orWhere('email', 'like', "%{$search}%"))
+                        ->orWhereHas('book', fn ($bq) => $bq->where('title', 'like', "%{$search}%")->orWhere('isbn', 'like', "%{$search}%"));
+                });
+            })
+            ->orderBy('due_date')
+            ->paginate(10)
+            ->withQueryString()
+            ->through(function (Borrowing $b) use ($todayStart) {
+                return [
+                    'id' => $b->id,
+                    'status' => $b->status,
+                    'return_status' => $b->return_status,
+                    'borrowed_at' => $b->borrowed_at?->toIso8601String(),
+                    'due_date' => $b->due_date?->toIso8601String(),
+                    'is_overdue' => $b->due_date !== null && $b->due_date->lt($todayStart),
+                    'user' => $b->user,
+                    'book' => $b->book,
+                ];
+            });
+
+        return Inertia::render('admin/Borrowings/Active', [
+            'borrowings' => $borrowings,
+            'filters' => [
+                'search' => $search,
+                'filter' => $filter,
+            ],
+        ]);
     }
 }

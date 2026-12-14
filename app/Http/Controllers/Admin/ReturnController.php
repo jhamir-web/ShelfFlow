@@ -4,12 +4,15 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Book;
+use App\Models\BookCharge;
 use App\Models\Borrowing;
 use App\Models\Fine;
+use App\Services\NotificationService;
 use App\Services\WorkingDayCalculator;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -50,11 +53,39 @@ class ReturnController extends Controller
         ]);
     }
 
-    public function confirm(Request $request, Borrowing $borrowing, WorkingDayCalculator $calculator): RedirectResponse
+    public function confirm(Request $request, Borrowing $borrowing, WorkingDayCalculator $calculator, NotificationService $notifications): RedirectResponse
     {
+        $validated = $request->validate([
+            'condition' => ['nullable', Rule::in([Borrowing::CONDITION_GOOD, Borrowing::CONDITION_DAMAGED, Borrowing::CONDITION_LOST])],
+            'penalty_amount' => ['nullable', 'numeric', 'min:0'],
+            'reason' => ['nullable', 'string', 'max:1000'],
+            'inspection_notes' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        $condition = $validated['condition'] ?? Borrowing::CONDITION_GOOD;
+
+        if ($condition === Borrowing::CONDITION_GOOD && isset($validated['penalty_amount']) && (float) $validated['penalty_amount'] > 0) {
+            throw ValidationException::withMessages([
+                'penalty_amount' => 'A book in good condition cannot receive a damage or loss charge.',
+            ]);
+        }
+
+        if (in_array($condition, [Borrowing::CONDITION_DAMAGED, Borrowing::CONDITION_LOST], true)) {
+            if (trim((string) ($validated['reason'] ?? '')) === '') {
+                throw ValidationException::withMessages([
+                    'reason' => 'A reason or description is required for damaged or lost books.',
+                ]);
+            }
+            if (! isset($validated['penalty_amount']) || (float) $validated['penalty_amount'] < 0) {
+                throw ValidationException::withMessages([
+                    'penalty_amount' => 'Please enter a valid non-negative penalty amount.',
+                ]);
+            }
+        }
+
         $admin = $request->user();
 
-        DB::transaction(function () use ($borrowing, $admin, $calculator) {
+        DB::transaction(function () use ($borrowing, $admin, $calculator, $notifications, $condition, $validated) {
             $lockedBorrowing = Borrowing::query()
                 ->whereKey($borrowing->id)
                 ->lockForUpdate()
@@ -71,7 +102,7 @@ class ReturnController extends Controller
                 ->lockForUpdate()
                 ->firstOrFail();
 
-            if ($lockedBook->available_copies < $lockedBook->total_copies) {
+            if ($condition === Borrowing::CONDITION_GOOD && $lockedBook->available_copies < $lockedBook->total_copies) {
                 $lockedBook->increment('available_copies');
             }
 
@@ -80,15 +111,24 @@ class ReturnController extends Controller
             $lockedBorrowing->update([
                 'status' => Borrowing::STATUS_RETURNED,
                 'return_status' => Borrowing::RETURN_CONFIRMED,
+                'condition' => $condition,
+                'inspection_notes' => $validated['inspection_notes'] ?? null,
                 'returned_at' => $returnedAt,
                 'returned_by' => $admin->id,
             ]);
+
+            $notifications->notify(
+                $lockedBorrowing->user_id,
+                'return_confirmed',
+                'Book Return Confirmed',
+                "Your return of \"{$lockedBook->title}\" has been confirmed (Condition: {$condition})."
+            );
 
             if ($lockedBorrowing->due_date) {
                 $overdueDays = $calculator->countOverdueWorkingDays($lockedBorrowing->due_date, $returnedAt);
 
                 if ($overdueDays > 0) {
-                    Fine::firstOrCreate(
+                    $fine = Fine::firstOrCreate(
                         ['borrowing_id' => $lockedBorrowing->id],
                         [
                             'user_id' => $lockedBorrowing->user_id,
@@ -97,7 +137,39 @@ class ReturnController extends Controller
                             'status' => Fine::STATUS_UNPAID,
                         ],
                     );
+
+                    $notifications->notify(
+                        $lockedBorrowing->user_id,
+                        'fine_recorded',
+                        'Overdue Fine Recorded',
+                        "An overdue fine of ₱{$fine->amount} ({$overdueDays} working days) was recorded for \"{$lockedBook->title}\".",
+                        "fine:{$fine->id}"
+                    );
                 }
+            }
+
+            if (in_array($condition, [Borrowing::CONDITION_DAMAGED, Borrowing::CONDITION_LOST], true)) {
+                $charge = BookCharge::firstOrCreate(
+                    ['borrowing_id' => $lockedBorrowing->id],
+                    [
+                        'user_id' => $lockedBorrowing->user_id,
+                        'book_id' => $lockedBorrowing->book_id,
+                        'charge_type' => $condition === Borrowing::CONDITION_DAMAGED ? BookCharge::TYPE_DAMAGE : BookCharge::TYPE_LOST,
+                        'amount' => (float) $validated['penalty_amount'],
+                        'reason' => trim((string) $validated['reason']),
+                        'inspection_notes' => $validated['inspection_notes'] ?? null,
+                        'status' => BookCharge::STATUS_UNPAID,
+                        'recorded_by' => $admin->id,
+                    ],
+                );
+
+                $notifications->notify(
+                    $lockedBorrowing->user_id,
+                    'charge_recorded',
+                    'Book Charge Recorded',
+                    "A {$charge->charge_type} charge of ₱{$charge->amount} was recorded for \"{$lockedBook->title}\".",
+                    "charge:{$charge->id}"
+                );
             }
         });
 

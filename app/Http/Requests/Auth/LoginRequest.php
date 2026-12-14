@@ -49,6 +49,15 @@ class LoginRequest extends FormRequest
             ]);
         }
 
+        if (! Auth::user()->is_active) {
+            Auth::logout();
+            RateLimiter::clear($this->throttleKey());
+
+            throw ValidationException::withMessages([
+                'email' => 'Your ShelfFlow account has been deactivated. Please contact the library administrator for assistance.',
+            ]);
+        }
+
         RateLimiter::clear($this->throttleKey());
     }
 

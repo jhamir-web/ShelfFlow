@@ -38,13 +38,22 @@ class HandleInertiaRequests extends Middleware
     {
         [$message, $author] = str(Inspiring::quotes()->random())->explode('-');
 
+        $user = $request->user();
+        $unreadNotificationsCount = 0;
+
+        if ($user && $user->isBorrower()) {
+            app(\App\Services\NotificationService::class)->syncDueAndOverdueReminders($user);
+            $unreadNotificationsCount = $user->notifications()->whereNull('read_at')->count();
+        }
+
         return array_merge(parent::share($request), [
             ...parent::share($request),
             'name' => config('app.name'),
             'quote' => ['message' => trim($message), 'author' => trim($author)],
             'auth' => [
-                'user' => $request->user(),
+                'user' => $user,
             ],
+            'unreadNotificationsCount' => $unreadNotificationsCount,
         ]);
     }
 }

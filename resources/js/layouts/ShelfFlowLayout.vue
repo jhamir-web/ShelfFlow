@@ -2,6 +2,7 @@
 import { type BreadcrumbItem } from '@/types';
 import { Link, router, usePage } from '@inertiajs/vue3';
 import {
+    Bell,
     BookMarked,
     BookOpen,
     ChevronLeft,
@@ -51,12 +52,13 @@ const adminNav: NavItem[] = [
     { label: 'Dashboard', icon: LayoutDashboard, routeName: 'admin.dashboard' },
     { label: 'Books Management', icon: BookOpen, routeName: 'admin.books.index' },
     { label: 'Categories', icon: FolderTree, routeName: 'admin.categories.index' },
-    { label: 'Borrowers', icon: Users },
+    { label: 'Borrowers', icon: Users, routeName: 'admin.borrowers.index' },
     { label: 'Borrow Requests', icon: ClipboardList, routeName: 'admin.borrowings.index' },
-    { label: 'Active Borrowings', icon: BookMarked },
+    { label: 'Active Borrowings', icon: BookMarked, routeName: 'admin.borrowings.active' },
     { label: 'Return Management', icon: RotateCcw, routeName: 'admin.returns.index' },
     { label: 'Fines', icon: Receipt, routeName: 'admin.fines.index' },
-    { label: 'Reports', icon: FileBarChart },
+    { label: 'Book Charges', icon: Receipt, routeName: 'admin.charges.index' },
+    { label: 'Reports', icon: FileBarChart, routeName: 'admin.reports.index' },
     { label: 'Settings', icon: Settings, routeName: 'profile.edit' },
 ];
 
@@ -64,8 +66,10 @@ const borrowerNav: NavItem[] = [
     { label: 'Dashboard', icon: LayoutDashboard, routeName: 'borrower.dashboard' },
     { label: 'Browse Books', icon: BookOpen, routeName: 'borrower.books.index' },
     { label: 'My Borrowings', icon: BookMarked, routeName: 'borrower.borrowings.index' },
-    { label: 'Borrowing History', icon: History },
+    { label: 'Borrowing History', icon: History, routeName: 'borrower.history.index' },
     { label: 'My Fines', icon: Receipt, routeName: 'borrower.fines.index' },
+    { label: 'Book Charges', icon: Receipt, routeName: 'borrower.charges.index' },
+    { label: 'Notifications', icon: Bell, routeName: 'borrower.notifications.index' },
     { label: 'My Profile', icon: User, routeName: 'profile.edit' },
 ];
 
@@ -219,8 +223,24 @@ const logout = () => {
                     </div>
                 </div>
 
-                <!-- User Profile Menu -->
-                <div class="relative">
+                <!-- User Profile Menu & Notification Bell -->
+                <div class="flex items-center gap-2">
+                    <Link
+                        v-if="!isAdmin && route().has('borrower.notifications.index')"
+                        :href="route('borrower.notifications.index')"
+                        class="relative rounded-lg p-2 text-slate-600 transition-colors hover:bg-slate-100 hover:text-[#2563EB]"
+                        aria-label="Notifications"
+                    >
+                        <Bell class="h-5 w-5" />
+                        <span
+                            v-if="(page.props.unreadNotificationsCount as number) > 0"
+                            class="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold text-white"
+                        >
+                            {{ page.props.unreadNotificationsCount }}
+                        </span>
+                    </Link>
+
+                    <div class="relative">
                     <button
                         type="button"
                         @click="profileMenuOpen = !profileMenuOpen"
@@ -270,6 +290,7 @@ const logout = () => {
                             </button>
                         </div>
                     </Transition>
+                    </div>
                 </div>
             </header>
 

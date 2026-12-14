@@ -17,6 +17,10 @@ class Borrowing extends Model
     public const RETURN_REQUESTED = 'requested';
     public const RETURN_CONFIRMED = 'confirmed';
 
+    public const CONDITION_GOOD = 'good';
+    public const CONDITION_DAMAGED = 'damaged';
+    public const CONDITION_LOST = 'lost';
+
     protected $fillable = [
         'user_id',
         'book_id',
@@ -24,6 +28,8 @@ class Borrowing extends Model
         'returned_by',
         'status',
         'return_status',
+        'condition',
+        'inspection_notes',
         'requested_at',
         'borrowed_at',
         'due_date',
@@ -65,5 +71,10 @@ class Borrowing extends Model
     public function fine(): HasOne
     {
         return $this->hasOne(Fine::class);
+    }
+
+    public function bookCharge(): HasOne
+    {
+        return $this->hasOne(BookCharge::class);
     }
 }
