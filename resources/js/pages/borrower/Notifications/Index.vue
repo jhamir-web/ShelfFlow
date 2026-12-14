@@ -61,7 +61,7 @@ const formatDate = (value: string) => {
 
     <ShelfFlowLayout title="Notifications" :breadcrumbs="breadcrumbs">
         <div class="space-y-6">
-            <div class="flex items-center justify-between rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
+            <div class="shelf-toolbar sm:flex-row sm:items-center sm:justify-between">
                 <p class="text-sm text-slate-600">Stay updated on your borrowing requests, due dates, returns, and fines.</p>
                 <Button
                     v-if="notifications.data.some((n) => !n.read_at)"
@@ -77,7 +77,7 @@ const formatDate = (value: string) => {
                 </Button>
             </div>
 
-            <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs">
+            <div class="shelf-table-shell">
                 <div v-if="notifications.data.length === 0" class="flex flex-col items-center justify-center px-6 py-16 text-center">
                     <Bell class="h-10 w-10 text-slate-300" />
                     <h3 class="mt-4 text-base font-semibold text-[#0F172A]">No notifications</h3>
@@ -95,10 +95,19 @@ const formatDate = (value: string) => {
                     >
                         <div class="min-w-0 flex-1">
                             <div class="flex items-center gap-2">
-                                <span v-if="!item.read_at" class="h-2 w-2 shrink-0 rounded-full bg-[#2563EB]" />
-                                <p class="font-semibold text-[#0F172A]">{{ item.title }}</p>
+                                <Transition
+                                    enter-active-class="transition duration-150 ease-out"
+                                    enter-from-class="scale-75 opacity-0"
+                                    enter-to-class="scale-100 opacity-100"
+                                    leave-active-class="transition duration-100 ease-in"
+                                    leave-from-class="scale-100 opacity-100"
+                                    leave-to-class="scale-75 opacity-0"
+                                >
+                                    <span v-if="!item.read_at" class="h-2 w-2 shrink-0 rounded-full bg-[#2563EB]" />
+                                </Transition>
+                                <p class="break-words font-semibold text-[#0F172A]">{{ item.title }}</p>
                             </div>
-                            <p class="mt-1 text-sm text-slate-600">{{ item.message }}</p>
+                            <p class="mt-1 break-words text-sm text-slate-600">{{ item.message }}</p>
                             <p class="mt-1.5 text-xs text-slate-400">{{ formatDate(item.created_at) }}</p>
                         </div>
 

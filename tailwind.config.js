@@ -12,12 +12,15 @@ export default {
     theme: {
         extend: {
             fontFamily: {
-                sans: ['Instrument Sans', ...defaultTheme.fontFamily.sans],
+                sans: ['Poppins', ...defaultTheme.fontFamily.sans],
             },
             borderRadius: {
                 lg: 'var(--radius)',
                 md: 'calc(var(--radius) - 2px)',
                 sm: 'calc(var(--radius) - 4px)',
+            },
+            boxShadow: {
+                xs: '0 1px 2px 0 rgb(15 23 42 / 0.05)',
             },
             colors: {
                 background: 'hsl(var(--background))',

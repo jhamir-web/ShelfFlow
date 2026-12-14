@@ -145,7 +145,7 @@ const submitDelete = () => {
             </div>
 
             <!-- Toolbar -->
-            <div class="flex flex-col gap-3 rounded-xl border border-slate-200 bg-[#FFFFFF] p-4 shadow-xs sm:flex-row sm:items-center sm:justify-between">
+            <div class="shelf-toolbar sm:flex-row sm:items-center sm:justify-between">
                 <form @submit.prevent="applySearch" class="flex w-full max-w-md items-center gap-2">
                     <div class="relative flex-1">
                         <Search class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -181,7 +181,7 @@ const submitDelete = () => {
             </div>
 
             <!-- Table Card -->
-            <div class="overflow-hidden rounded-xl border border-slate-200 bg-[#FFFFFF] shadow-xs">
+            <div class="shelf-table-shell">
                 <div v-if="categories.data.length === 0" class="flex flex-col items-center justify-center px-6 py-16 text-center">
                     <div class="flex h-12 w-12 items-center justify-center rounded-full bg-slate-100 text-slate-400">
                         <FolderTree class="h-6 w-6" />
@@ -280,11 +280,12 @@ const submitDelete = () => {
         </div>
 
         <!-- Create / Edit Modal -->
-        <div
-            v-if="showFormModal"
-            class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs"
-        >
-            <div class="w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-xl">
+        <Transition name="shelf-modal">
+            <div
+                v-if="showFormModal"
+                class="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-900/60 p-3 backdrop-blur-xs sm:p-4"
+            >
+            <div class="shelf-modal-panel my-4 max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-xl border border-slate-200 bg-white p-4 shadow-xl sm:p-6">
                 <div class="mb-5 flex items-center justify-between">
                     <h2 class="text-lg font-semibold text-[#0F172A]">
                         {{ editingCategory ? 'Edit Category' : 'Add Category' }}
@@ -322,7 +323,7 @@ const submitDelete = () => {
                         <InputError :message="form.errors.description" />
                     </div>
 
-                    <div class="flex justify-end gap-2 pt-2">
+                    <div class="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
                         <Button type="button" variant="outline" @click="closeFormModal" class="rounded-lg border-slate-300">
                             Cancel
                         </Button>
@@ -337,14 +338,16 @@ const submitDelete = () => {
                     </div>
                 </form>
             </div>
-        </div>
+            </div>
+        </Transition>
 
         <!-- Delete Confirmation Modal -->
-        <div
-            v-if="deletingCategory"
-            class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs"
-        >
-            <div class="w-full max-w-sm rounded-xl border border-slate-200 bg-white p-6 shadow-xl">
+        <Transition name="shelf-modal">
+            <div
+                v-if="deletingCategory"
+                class="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-900/60 p-3 backdrop-blur-xs sm:p-4"
+            >
+            <div class="shelf-modal-panel my-4 max-h-[calc(100dvh-2rem)] w-full max-w-sm overflow-y-auto rounded-xl border border-slate-200 bg-white p-4 shadow-xl sm:p-6">
                 <h2 class="text-lg font-semibold text-[#0F172A]">Delete Category</h2>
                 <p class="mt-2 text-sm text-slate-600">
                     Are you sure you want to delete <span class="font-semibold text-[#0F172A]">{{ deletingCategory.name }}</span>? This action cannot be undone.
@@ -365,6 +368,7 @@ const submitDelete = () => {
                     </Button>
                 </div>
             </div>
-        </div>
+            </div>
+        </Transition>
     </ShelfFlowLayout>
 </template>

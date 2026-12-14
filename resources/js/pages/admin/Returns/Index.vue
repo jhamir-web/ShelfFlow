@@ -122,7 +122,7 @@ const formatDate = (value: string | null) => {
                 {{ returnError }}
             </div>
 
-            <div class="shadow-xs flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 sm:flex-row sm:items-center">
+            <div class="shelf-toolbar sm:flex-row sm:items-center">
                 <form @submit.prevent="applyFilters" class="flex flex-1 flex-wrap items-center gap-2.5">
                     <div class="relative min-w-[220px] flex-1">
                         <Search class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -147,7 +147,7 @@ const formatDate = (value: string | null) => {
                 </form>
             </div>
 
-            <div class="shadow-xs overflow-hidden rounded-xl border border-slate-200 bg-white">
+            <div class="shelf-table-shell">
                 <div v-if="borrowings.data.length === 0" class="flex flex-col items-center justify-center px-6 py-16 text-center">
                     <RotateCcw class="h-10 w-10 text-slate-300" />
                     <h3 class="mt-4 text-base font-semibold text-[#0F172A]">No return records found</h3>
@@ -238,11 +238,12 @@ const formatDate = (value: string | null) => {
         </div>
 
         <!-- Return Inspection Modal -->
-        <div
-            v-if="inspectingItem"
-            class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs"
-        >
-            <div class="w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-xl">
+        <Transition name="shelf-modal">
+            <div
+                v-if="inspectingItem"
+                class="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-900/60 p-3 backdrop-blur-xs sm:p-4"
+            >
+            <div class="shelf-modal-panel my-4 max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-xl border border-slate-200 bg-white p-4 shadow-xl sm:p-6">
                 <div class="mb-4 flex items-center justify-between">
                     <div>
                         <h2 class="text-lg font-semibold text-[#0F172A]">Inspect & Confirm Return</h2>
@@ -310,7 +311,7 @@ const formatDate = (value: string | null) => {
                         <InputError :message="confirmForm.errors.inspection_notes" />
                     </div>
 
-                    <div class="flex justify-end gap-2 pt-2">
+                    <div class="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
                         <Button type="button" variant="outline" @click="inspectingItem = null" class="rounded-lg border-slate-300">
                             Cancel
                         </Button>
@@ -321,6 +322,7 @@ const formatDate = (value: string | null) => {
                     </div>
                 </form>
             </div>
-        </div>
+            </div>
+        </Transition>
     </ShelfFlowLayout>
 </template>

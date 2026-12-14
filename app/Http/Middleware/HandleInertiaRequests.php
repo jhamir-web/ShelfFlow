@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\Notification;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
@@ -40,10 +41,22 @@ class HandleInertiaRequests extends Middleware
 
         $user = $request->user();
         $unreadNotificationsCount = 0;
+        $adminNotifications = [];
 
         if ($user && $user->isBorrower()) {
             app(\App\Services\NotificationService::class)->syncDueAndOverdueReminders($user);
             $unreadNotificationsCount = $user->notifications()->whereNull('read_at')->count();
+        } elseif ($user && $user->isAdmin() && $user->is_active) {
+            $adminNotifications = $user->notifications()
+                ->whereIn('type', Notification::ADMIN_ACTIVITY_TYPES)
+                ->latest()
+                ->limit(5)
+                ->get(['id', 'type', 'title', 'message', 'read_at', 'created_at']);
+
+            $unreadNotificationsCount = $user->notifications()
+                ->whereIn('type', Notification::ADMIN_ACTIVITY_TYPES)
+                ->whereNull('read_at')
+                ->count();
         }
 
         return array_merge(parent::share($request), [
@@ -54,6 +67,7 @@ class HandleInertiaRequests extends Middleware
                 'user' => $user,
             ],
             'unreadNotificationsCount' => $unreadNotificationsCount,
+            'adminNotifications' => $adminNotifications,
         ]);
     }
 }

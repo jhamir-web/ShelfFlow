@@ -57,7 +57,7 @@ const formatDate = (value: string | null) => {
 
     <ShelfFlowLayout title="Damaged & Lost Book Charges" :breadcrumbs="breadcrumbs">
         <div class="space-y-6">
-            <div class="shadow-xs flex flex-col gap-4 rounded-xl border border-slate-200 bg-white p-5 sm:flex-row sm:items-center sm:justify-between">
+            <div class="shelf-surface flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                     <p class="text-xs font-medium uppercase tracking-wider text-slate-500">Outstanding Book Charges</p>
                     <p class="mt-1 text-2xl font-bold text-[#0F172A]">₱{{ outstandingBalance.toFixed(2) }}</p>
@@ -77,7 +77,7 @@ const formatDate = (value: string | null) => {
                 </select>
             </div>
 
-            <div class="shadow-xs overflow-hidden rounded-xl border border-slate-200 bg-white">
+            <div class="shelf-table-shell">
                 <div v-if="charges.data.length === 0" class="flex flex-col items-center justify-center px-6 py-16 text-center">
                     <Receipt class="h-10 w-10 text-slate-300" />
                     <h3 class="mt-4 text-base font-semibold text-[#0F172A]">No book charges found</h3>

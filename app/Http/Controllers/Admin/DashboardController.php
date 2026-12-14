@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Book;
 use App\Models\Borrowing;
 use App\Models\Fine;
+use App\Models\LibrarySetting;
 use App\Models\User;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -53,6 +54,7 @@ class DashboardController extends Controller
             ->get();
 
         return Inertia::render('admin/Dashboard', [
+            'borrowingPeriodDays' => LibrarySetting::current()->borrowing_period_days,
             'stats' => $stats,
             'recentTransactions' => $recentTransactions,
             'recentBorrowers' => $recentBorrowers,

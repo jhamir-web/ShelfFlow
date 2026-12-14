@@ -6,6 +6,7 @@ use App\Models\Book;
 use App\Models\Borrowing;
 use App\Models\Category;
 use App\Models\Fine;
+use App\Models\LibrarySetting;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -161,6 +162,33 @@ class ReturnAndFineTest extends TestCase
         $this->actingAs($borrower)
             ->post('/borrower/borrowings', ['book_id' => $anotherBook->id])
             ->assertRedirect();
+
+        Carbon::setTestNow();
+    }
+
+    public function test_return_fine_uses_the_configured_working_day_rate(): void
+    {
+        $dueDate = Carbon::create(2026, 12, 11, 10, 0, 0);
+        Carbon::setTestNow(Carbon::create(2026, 12, 16, 10, 0, 0));
+        LibrarySetting::current()->update(['fine_rate_per_working_day' => 7.5]);
+
+        $admin = $this->createAdmin();
+        $borrower = User::factory()->create();
+        $book = $this->createBook(2, 1);
+        $borrowing = Borrowing::create([
+            'user_id' => $borrower->id,
+            'book_id' => $book->id,
+            'status' => Borrowing::STATUS_APPROVED,
+            'requested_at' => $dueDate->copy()->subDays(3),
+            'borrowed_at' => $dueDate->copy()->subDays(3),
+            'due_date' => $dueDate,
+        ]);
+
+        $this->actingAs($admin)
+            ->post("/admin/returns/{$borrowing->id}/confirm")
+            ->assertRedirect();
+
+        $this->assertSame('22.50', Fine::where('borrowing_id', $borrowing->id)->firstOrFail()->amount);
 
         Carbon::setTestNow();
     }

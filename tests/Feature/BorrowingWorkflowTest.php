@@ -6,6 +6,7 @@ use App\Models\Book;
 use App\Models\Borrowing;
 use App\Models\Category;
 use App\Models\Fine;
+use App\Models\LibrarySetting;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -102,6 +103,25 @@ class BorrowingWorkflowTest extends TestCase
             ->assertSessionHasErrors('borrow');
     }
 
+    public function test_borrower_request_uses_the_configured_active_limit(): void
+    {
+        LibrarySetting::current()->update(['max_active_borrowings' => 1]);
+        $borrower = User::factory()->create();
+        $activeBook = $this->createBook(2);
+        Borrowing::create([
+            'user_id' => $borrower->id,
+            'book_id' => $activeBook->id,
+            'status' => Borrowing::STATUS_APPROVED,
+            'requested_at' => now(),
+            'borrowed_at' => now(),
+            'due_date' => now()->addDays(3),
+        ]);
+
+        $this->actingAs($borrower)
+            ->post('/borrower/borrowings', ['book_id' => $this->createBook(2)->id])
+            ->assertSessionHasErrors('borrow');
+    }
+
     public function test_unpaid_fines_integration_point_blocks_new_borrowing(): void
     {
         $borrower = User::factory()->create();
@@ -153,6 +173,47 @@ class BorrowingWorkflowTest extends TestCase
         $this->assertSame($admin->id, $borrowing->approved_by);
         $this->assertSame(0, $book->available_copies);
         $this->assertSame('2026-12-16', $borrowing->due_date->toDateString()); // Wednesday
+
+        Carbon::setTestNow();
+    }
+
+    public function test_admin_approval_uses_configured_loan_duration_and_active_limit(): void
+    {
+        Carbon::setTestNow(Carbon::create(2026, 12, 11, 10, 0, 0));
+        LibrarySetting::current()->update([
+            'borrowing_period_days' => 5,
+            'max_active_borrowings' => 1,
+        ]);
+
+        $admin = $this->createAdmin();
+        $borrower = User::factory()->create();
+        $firstBook = $this->createBook(2);
+        $firstBorrowing = Borrowing::create([
+            'user_id' => $borrower->id,
+            'book_id' => $firstBook->id,
+            'status' => Borrowing::STATUS_PENDING,
+            'requested_at' => now(),
+        ]);
+
+        $this->actingAs($admin)
+            ->post("/admin/borrowings/{$firstBorrowing->id}/approve")
+            ->assertRedirect();
+
+        $this->assertSame('2026-12-18', $firstBorrowing->fresh()->due_date->toDateString());
+
+        $secondBook = $this->createBook(2);
+        $secondBorrowing = Borrowing::create([
+            'user_id' => $borrower->id,
+            'book_id' => $secondBook->id,
+            'status' => Borrowing::STATUS_PENDING,
+            'requested_at' => now(),
+        ]);
+
+        $this->actingAs($admin)
+            ->post("/admin/borrowings/{$secondBorrowing->id}/approve")
+            ->assertSessionHasErrors('borrowing');
+
+        $this->assertSame(Borrowing::STATUS_PENDING, $secondBorrowing->fresh()->status);
 
         Carbon::setTestNow();
     }

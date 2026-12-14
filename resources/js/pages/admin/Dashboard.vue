@@ -14,6 +14,7 @@ import {
 } from 'lucide-vue-next';
 
 interface Props {
+    borrowingPeriodDays: number;
     stats: {
         totalBorrowers: number;
         totalBooks: number;
@@ -53,7 +54,7 @@ interface Props {
 defineProps<Props>();
 
 const breadcrumbs: BreadcrumbItem[] = [
-    { title: 'Admin' },
+    { title: 'Admin', href: route('admin.dashboard') },
     { title: 'Dashboard', href: route('admin.dashboard') },
 ];
 
@@ -74,89 +75,105 @@ const formatDate = (value: string | null) => {
     <Head title="Admin Dashboard" />
 
     <ShelfFlowLayout title="Admin Dashboard" :breadcrumbs="breadcrumbs">
-        <div class="space-y-6">
-            <!-- Statistic Cards -->
-            <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
-                    <div class="flex items-center justify-between">
-                        <p class="text-xs font-medium uppercase tracking-wider text-slate-500">Total Borrowers</p>
-                        <Users class="h-4 w-4 text-[#2563EB]" />
-                    </div>
-                    <p class="mt-2 text-2xl font-bold text-[#0F172A]">{{ stats.totalBorrowers }}</p>
-                    <p class="mt-1 text-xs text-slate-500">Registered borrower accounts</p>
+        <div class="space-y-8">
+            <section class="space-y-4">
+                <div>
+                    <p class="shelf-eyebrow">LIBRARY OVERVIEW</p>
+                    <h2 class="shelf-section-title mt-1">At a glance</h2>
+                    <p class="mt-1 text-sm text-slate-500">A current view of your collection, members, and circulation.</p>
                 </div>
 
-                <Link :href="route('admin.books.index')" class="rounded-xl border border-slate-200 bg-white p-5 shadow-xs transition-shadow hover:shadow-md">
-                    <div class="flex items-center justify-between">
-                        <p class="text-xs font-medium uppercase tracking-wider text-slate-500">Total Books</p>
-                        <BookOpen class="h-4 w-4 text-[#2563EB]" />
-                    </div>
-                    <p class="mt-2 text-2xl font-bold text-[#0F172A]">{{ stats.totalBooks }}</p>
-                    <p class="mt-1 text-xs text-slate-500">{{ stats.availableCopies }} available copies</p>
-                </Link>
+                <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                    <Link
+                        :href="route('admin.books.index')"
+                        class="shelf-kpi-card bg-gradient-to-br from-[#FDFDFF] to-[#C6C5B9] dark:from-[#546A7B] dark:to-[#393D3F]"
+                    >
+                        <div class="flex items-center justify-between gap-3">
+                            <p class="text-sm font-medium text-slate-500">Book titles</p>
+                            <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-blue-50 text-[#2563EB]"><BookOpen class="h-5 w-5" /></span>
+                        </div>
+                        <div>
+                            <p class="mt-3 text-3xl font-semibold tracking-tight text-[#0F172A]">{{ stats.totalBooks }}</p>
+                            <p class="mt-1 text-xs text-slate-500">{{ stats.availableCopies }} copies available</p>
+                        </div>
+                    </Link>
 
-                <Link :href="route('admin.borrowings.index')" class="rounded-xl border border-slate-200 bg-white p-5 shadow-xs transition-shadow hover:shadow-md">
-                    <div class="flex items-center justify-between">
-                        <p class="text-xs font-medium uppercase tracking-wider text-slate-500">Currently Borrowed</p>
-                        <BookMarked class="h-4 w-4 text-[#2563EB]" />
-                    </div>
-                    <p class="mt-2 text-2xl font-bold text-[#0F172A]">{{ stats.currentlyBorrowed }}</p>
-                    <p class="mt-1 text-xs text-slate-500">{{ stats.pendingBorrowRequests }} pending requests</p>
-                </Link>
+                    <Link :href="route('admin.borrowers.index')" class="shelf-kpi-card">
+                        <div class="flex items-center justify-between gap-3">
+                            <p class="text-sm font-medium text-slate-500">Borrowers</p>
+                            <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-accent text-accent-foreground"><Users class="h-5 w-5" /></span>
+                        </div>
+                        <div>
+                            <p class="mt-3 text-3xl font-semibold tracking-tight text-[#0F172A]">{{ stats.totalBorrowers }}</p>
+                            <p class="mt-1 text-xs text-slate-500">Registered accounts</p>
+                        </div>
+                    </Link>
 
-                <Link :href="route('admin.returns.index')" class="rounded-xl border border-slate-200 bg-white p-5 shadow-xs transition-shadow hover:shadow-md">
-                    <div class="flex items-center justify-between">
-                        <p class="text-xs font-medium uppercase tracking-wider text-slate-500">Pending Returns</p>
-                        <RotateCcw class="h-4 w-4 text-[#2563EB]" />
-                    </div>
-                    <p class="mt-2 text-2xl font-bold text-[#2563EB]">{{ stats.pendingReturnRequests }}</p>
-                    <p class="mt-1 text-xs text-slate-500">Awaiting physical confirmation</p>
-                </Link>
+                    <Link :href="route('admin.borrowings.active')" class="shelf-kpi-card">
+                        <div class="flex items-center justify-between gap-3">
+                            <p class="text-sm font-medium text-slate-500">Currently borrowed</p>
+                            <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-accent text-accent-foreground"><BookMarked class="h-5 w-5" /></span>
+                        </div>
+                        <div>
+                            <p class="mt-3 text-3xl font-semibold tracking-tight text-[#0F172A]">{{ stats.currentlyBorrowed }}</p>
+                            <p class="mt-1 text-xs text-slate-500">{{ stats.overdueBorrowings }} overdue</p>
+                        </div>
+                    </Link>
 
-                <Link :href="route('admin.books.index')" class="rounded-xl border border-slate-200 bg-white p-5 shadow-xs transition-shadow hover:shadow-md">
-                    <div class="flex items-center justify-between">
-                        <p class="text-xs font-medium uppercase tracking-wider text-slate-500">Available Copies</p>
-                        <Library class="h-4 w-4 text-emerald-600" />
-                    </div>
-                    <p class="mt-2 text-2xl font-bold text-emerald-600">{{ stats.availableCopies }}</p>
-                    <p class="mt-1 text-xs text-slate-500">Ready for borrowing</p>
-                </Link>
+                    <Link :href="route('admin.fines.index')" class="shelf-kpi-card">
+                        <div class="flex items-center justify-between gap-3">
+                            <p class="text-sm font-medium text-slate-500">Outstanding fines</p>
+                            <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-rose-50 text-rose-600"><Receipt class="h-5 w-5" /></span>
+                        </div>
+                        <div>
+                            <p class="mt-3 text-2xl font-semibold tracking-tight text-rose-600">{{ formatCurrency(stats.outstandingFines) }}</p>
+                            <p class="mt-1 text-xs text-slate-500">Unpaid overdue fines</p>
+                        </div>
+                    </Link>
+                </div>
 
-                <Link :href="route('admin.borrowings.index')" class="rounded-xl border border-slate-200 bg-white p-5 shadow-xs transition-shadow hover:shadow-md">
-                    <div class="flex items-center justify-between">
-                        <p class="text-xs font-medium uppercase tracking-wider text-slate-500">Borrow Requests</p>
-                        <ClipboardList class="h-4 w-4 text-amber-600" />
-                    </div>
-                    <p class="mt-2 text-2xl font-bold text-amber-600">{{ stats.pendingBorrowRequests }}</p>
-                    <p class="mt-1 text-xs text-slate-500">Pending admin approval</p>
-                </Link>
-
-                <Link :href="route('admin.returns.index')" class="rounded-xl border border-slate-200 bg-white p-5 shadow-xs transition-shadow hover:shadow-md">
-                    <div class="flex items-center justify-between">
-                        <p class="text-xs font-medium uppercase tracking-wider text-slate-500">Overdue Borrowings</p>
-                        <AlertTriangle class="h-4 w-4 text-red-600" />
-                    </div>
-                    <p class="mt-2 text-2xl font-bold text-red-600">{{ stats.overdueBorrowings }}</p>
-                    <p class="mt-1 text-xs text-slate-500">Past 3-working-day due date</p>
-                </Link>
-
-                <Link :href="route('admin.fines.index')" class="rounded-xl border border-slate-200 bg-white p-5 shadow-xs transition-shadow hover:shadow-md">
-                    <div class="flex items-center justify-between">
-                        <p class="text-xs font-medium uppercase tracking-wider text-slate-500">Outstanding Fines</p>
-                        <Receipt class="h-4 w-4 text-red-600" />
-                    </div>
-                    <p class="mt-2 text-2xl font-bold text-red-600">{{ formatCurrency(stats.outstandingFines) }}</p>
-                    <p class="mt-1 text-xs text-slate-500">Unpaid overdue fines</p>
-                </Link>
-            </div>
+                <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                    <Link :href="route('admin.books.index')" class="shelf-metric-card flex items-center justify-between gap-3">
+                        <div>
+                            <p class="text-xs font-medium text-slate-500">Available copies</p>
+                            <p class="mt-1 text-xl font-semibold text-emerald-600">{{ stats.availableCopies }}</p>
+                        </div>
+                        <Library class="h-5 w-5 text-emerald-600" />
+                    </Link>
+                    <Link :href="route('admin.borrowings.index')" class="shelf-metric-card flex items-center justify-between gap-3">
+                        <div>
+                            <p class="text-xs font-medium text-slate-500">Borrow requests</p>
+                            <p class="mt-1 text-xl font-semibold text-amber-600">{{ stats.pendingBorrowRequests }}</p>
+                        </div>
+                        <ClipboardList class="h-5 w-5 text-amber-600" />
+                    </Link>
+                    <Link :href="route('admin.returns.index')" class="shelf-metric-card flex items-center justify-between gap-3">
+                        <div>
+                            <p class="text-xs font-medium text-slate-500">Pending returns</p>
+                            <p class="mt-1 text-xl font-semibold text-[#2563EB]">{{ stats.pendingReturnRequests }}</p>
+                        </div>
+                        <RotateCcw class="h-5 w-5 text-[#2563EB]" />
+                    </Link>
+                    <Link :href="route('admin.returns.index')" class="shelf-metric-card flex items-center justify-between gap-3">
+                        <div>
+                            <p class="text-xs font-medium text-slate-500">Overdue borrowings</p>
+                            <p class="mt-1 text-xl font-semibold text-red-600">{{ stats.overdueBorrowings }}</p>
+                        </div>
+                        <AlertTriangle class="h-5 w-5 text-red-600" />
+                    </Link>
+                </div>
+            </section>
 
             <!-- Activity & Popular Books -->
-            <div class="grid gap-6 lg:grid-cols-3">
+            <div class="grid grid-cols-1 gap-5 xl:grid-cols-3">
                 <!-- Recent Borrowing Transactions -->
-                <div class="rounded-xl border border-slate-200 bg-white p-6 shadow-xs lg:col-span-2">
-                    <div class="mb-4 flex items-center justify-between">
-                        <h2 class="text-base font-semibold text-[#0F172A]">Recent Borrowing Transactions</h2>
-                        <Link :href="route('admin.borrowings.index')" class="text-xs font-medium text-[#2563EB] hover:underline">
+                <div class="shelf-content-card xl:col-span-2">
+                    <div class="mb-5 flex items-center justify-between gap-3">
+                        <div>
+                            <p class="shelf-eyebrow">CIRCULATION</p>
+                            <h2 class="mt-1 text-base font-semibold text-[#0F172A]">Recent borrowing activity</h2>
+                        </div>
+                        <Link :href="route('admin.borrowings.index')" class="shrink-0 rounded-lg px-3 py-2 text-xs font-semibold text-[#2563EB] hover:bg-blue-50">
                             View all
                         </Link>
                     </div>
@@ -165,12 +182,15 @@ const formatDate = (value: string | null) => {
                         No borrowing transactions yet.
                     </p>
                     <div v-else class="divide-y divide-slate-100">
-                        <div v-for="tx in recentTransactions" :key="tx.id" class="flex items-center justify-between gap-4 py-3 text-sm">
-                            <div class="min-w-0">
-                                <p class="truncate font-medium text-[#0F172A]">{{ tx.book.title }}</p>
-                                <p class="truncate text-xs text-slate-500">{{ tx.user.name }} • {{ formatDate(tx.requested_at) }}</p>
+                        <div v-for="tx in recentTransactions" :key="tx.id" class="shelf-activity-item">
+                            <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-500">
+                                <BookMarked class="h-4 w-4" />
                             </div>
-                            <span class="shrink-0 rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium capitalize text-slate-700">
+                            <div class="min-w-0 flex-1">
+                                <p class="truncate text-sm font-semibold text-[#0F172A]">{{ tx.book.title }}</p>
+                                <p class="mt-0.5 truncate text-xs text-slate-500">{{ tx.user.name }} <span aria-hidden="true">·</span> {{ formatDate(tx.requested_at) }}</p>
+                            </div>
+                            <span class="shrink-0 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium capitalize text-slate-700">
                                 {{ tx.status }}
                             </span>
                         </div>
@@ -178,10 +198,13 @@ const formatDate = (value: string | null) => {
                 </div>
 
                 <!-- Popular Books -->
-                <div class="rounded-xl border border-slate-200 bg-white p-6 shadow-xs">
-                    <div class="mb-4 flex items-center justify-between">
-                        <h2 class="text-base font-semibold text-[#0F172A]">Popular Books</h2>
-                        <Link :href="route('admin.books.index')" class="text-xs font-medium text-[#2563EB] hover:underline">
+                <div class="shelf-content-card">
+                    <div class="mb-5 flex items-center justify-between gap-3">
+                        <div>
+                            <p class="shelf-eyebrow">COLLECTION</p>
+                            <h2 class="mt-1 text-base font-semibold text-[#0F172A]">Popular books</h2>
+                        </div>
+                        <Link :href="route('admin.books.index')" class="shrink-0 rounded-lg px-3 py-2 text-xs font-semibold text-[#2563EB] hover:bg-blue-50">
                             Catalog
                         </Link>
                     </div>
@@ -190,13 +213,17 @@ const formatDate = (value: string | null) => {
                         No books in catalog yet.
                     </p>
                     <div v-else class="divide-y divide-slate-100">
-                        <div v-for="book in popularBooks" :key="book.id" class="flex items-center justify-between gap-3 py-3 text-sm">
+                        <div v-for="(book, index) in popularBooks" :key="book.id" class="flex items-center gap-3 py-3">
+                            <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-xs font-semibold text-[#2563EB]">
+                                {{ String(index + 1).padStart(2, '0') }}
+                            </span>
                             <div class="min-w-0">
-                                <p class="truncate font-medium text-[#0F172A]">{{ book.title }}</p>
+                                <p class="truncate text-sm font-semibold text-[#0F172A]">{{ book.title }}</p>
                                 <p class="truncate text-xs text-slate-500">{{ book.author }}</p>
                             </div>
-                            <span class="shrink-0 rounded-full bg-[#2563EB]/10 px-2.5 py-0.5 text-xs font-semibold text-[#2563EB]">
-                                {{ book.borrowings_count }} borrows
+                            <span class="ml-auto shrink-0 text-right">
+                                <strong class="block text-sm font-semibold text-[#0F172A]">{{ book.borrowings_count }}</strong>
+                                <span class="text-[11px] text-slate-500">loans</span>
                             </span>
                         </div>
                     </div>
@@ -204,24 +231,32 @@ const formatDate = (value: string | null) => {
             </div>
 
             <!-- Recent Borrower Registrations -->
-            <div class="rounded-xl border border-slate-200 bg-white p-6 shadow-xs">
-                <div class="mb-4 flex items-center justify-between">
-                    <h2 class="text-base font-semibold text-[#0F172A]">Recent Borrower Registrations</h2>
-                    <Link :href="route('admin.categories.index')" class="text-xs font-medium text-[#2563EB] hover:underline">
-                        Manage Categories
+            <div class="shelf-content-card">
+                <div class="mb-5 flex items-center justify-between gap-3">
+                    <div>
+                        <p class="shelf-eyebrow">COMMUNITY</p>
+                        <h2 class="mt-1 text-base font-semibold text-[#0F172A]">Recent borrower registrations</h2>
+                    </div>
+                    <Link :href="route('admin.borrowers.index')" class="shrink-0 rounded-lg px-3 py-2 text-xs font-semibold text-[#2563EB] hover:bg-blue-50">
+                        View borrowers
                     </Link>
                 </div>
 
                 <p v-if="recentBorrowers.length === 0" class="py-6 text-center text-sm text-slate-500">
                     No borrowers registered yet.
                 </p>
-                <div v-else class="divide-y divide-slate-100">
-                    <div v-for="borrower in recentBorrowers" :key="borrower.id" class="flex items-center justify-between py-3 text-sm">
-                        <div>
-                            <p class="font-medium text-[#0F172A]">{{ borrower.name }}</p>
-                            <p class="text-xs text-slate-500">{{ borrower.email }}</p>
+                <div v-else class="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+                    <div v-for="borrower in recentBorrowers" :key="borrower.id" class="flex min-w-0 items-center gap-3 rounded-xl bg-slate-50 p-3">
+                        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-50 text-sm font-semibold text-[#2563EB]">
+                            {{ borrower.name.charAt(0).toUpperCase() }}
+                        </span>
+                        <div class="min-w-0 flex-1">
+                            <p class="truncate text-sm font-semibold text-[#0F172A]">{{ borrower.name }}</p>
+                            <p class="truncate text-xs text-slate-500">{{ borrower.email }}</p>
                         </div>
-                        <span class="text-xs text-slate-500">Joined {{ formatDate(borrower.created_at) }}</span>
+                        <time :datetime="borrower.created_at" class="shrink-0 text-right text-[11px] leading-4 text-slate-500">
+                            {{ formatDate(borrower.created_at) }}
+                        </time>
                     </div>
                 </div>
             </div>

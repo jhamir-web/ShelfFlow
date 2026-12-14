@@ -95,7 +95,7 @@ const totalUnpaid = (b: Borrower) => {
                 {{ borrowerError }}
             </div>
 
-            <div class="shadow-xs flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 sm:flex-row sm:items-center">
+            <div class="shelf-toolbar sm:flex-row sm:items-center">
                 <form @submit.prevent="applyFilters" class="flex flex-1 flex-wrap items-center gap-2.5">
                     <div class="relative min-w-[220px] flex-1">
                         <Search class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -119,7 +119,7 @@ const totalUnpaid = (b: Borrower) => {
                 </form>
             </div>
 
-            <div class="shadow-xs overflow-hidden rounded-xl border border-slate-200 bg-white">
+            <div class="shelf-table-shell">
                 <div v-if="borrowers.data.length === 0" class="flex flex-col items-center justify-center px-6 py-16 text-center">
                     <Users class="h-10 w-10 text-slate-300" />
                     <h3 class="mt-4 text-base font-semibold text-[#0F172A]">No borrowers found</h3>
@@ -211,11 +211,12 @@ const totalUnpaid = (b: Borrower) => {
         </div>
 
         <!-- Deactivation Confirmation Modal -->
-        <div
-            v-if="deactivatingBorrower"
-            class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs"
-        >
-            <div class="w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-xl">
+        <Transition name="shelf-modal">
+            <div
+                v-if="deactivatingBorrower"
+                class="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-900/60 p-3 backdrop-blur-xs sm:p-4"
+            >
+            <div class="shelf-modal-panel my-4 max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-xl border border-slate-200 bg-white p-4 shadow-xl sm:p-6">
                 <h2 class="text-lg font-semibold text-[#0F172A]">Deactivate Borrower Account</h2>
                 <p class="mt-2 text-sm text-slate-600">
                     Are you sure you want to deactivate <span class="font-semibold text-[#0F172A]">{{ deactivatingBorrower.name }}</span>? This borrower will no longer be able to access their account or submit new borrowing requests.
@@ -242,6 +243,7 @@ const totalUnpaid = (b: Borrower) => {
                     </Button>
                 </div>
             </div>
-        </div>
+            </div>
+        </Transition>
     </ShelfFlowLayout>
 </template>

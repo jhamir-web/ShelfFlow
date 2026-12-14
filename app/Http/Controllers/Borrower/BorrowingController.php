@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Borrower;
 use App\Http\Controllers\Controller;
 use App\Models\Book;
 use App\Models\Borrowing;
+use App\Models\LibrarySetting;
+use App\Models\Notification;
 use App\Services\NotificationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -57,9 +59,9 @@ class BorrowingController extends Controller
             ->where('status', Borrowing::STATUS_APPROVED)
             ->count();
 
-        if ($activeApprovedCount >= 3) {
+        if ($activeApprovedCount >= LibrarySetting::current()->max_active_borrowings) {
             return back()->withErrors([
-                'borrow' => 'You have reached the maximum limit of 3 active borrowed books.',
+                'borrow' => 'You have reached the maximum number of active borrowed books.',
             ]);
         }
 
@@ -82,7 +84,7 @@ class BorrowingController extends Controller
             ]);
         }
 
-        Borrowing::create([
+        $borrowing = Borrowing::create([
             'user_id' => $user->id,
             'book_id' => $book->id,
             'status' => Borrowing::STATUS_PENDING,
@@ -94,6 +96,13 @@ class BorrowingController extends Controller
             'borrowing_requested',
             'Borrowing Request Submitted',
             "Your request to borrow \"{$book->title}\" has been submitted and is awaiting admin approval."
+        );
+
+        $notifications->notifyAdmins(
+            Notification::TYPE_ADMIN_BORROWING_REQUEST,
+            'New borrowing request',
+            "{$user->name} requested to borrow \"{$book->title}\".",
+            "borrowing-request:{$borrowing->id}"
         );
 
         return back()->with('success', 'Borrowing request submitted successfully.');
@@ -116,7 +125,7 @@ class BorrowingController extends Controller
         return back()->with('success', 'Borrowing request cancelled.');
     }
 
-    public function requestReturn(Request $request, Borrowing $borrowing): RedirectResponse
+    public function requestReturn(Request $request, Borrowing $borrowing, NotificationService $notifications): RedirectResponse
     {
         if ($borrowing->user_id !== $request->user()->id) {
             abort(403, 'Unauthorized action.');
@@ -138,6 +147,14 @@ class BorrowingController extends Controller
             'return_status' => Borrowing::RETURN_REQUESTED,
             'return_requested_at' => now(),
         ]);
+
+        $borrowing->loadMissing('book:id,title');
+        $notifications->notifyAdmins(
+            Notification::TYPE_ADMIN_RETURN_REQUEST,
+            'Return request received',
+            "{$request->user()->name} requested to return \"{$borrowing->book->title}\".",
+            "return-request:{$borrowing->id}"
+        );
 
         return back()->with('success', 'Return request submitted. Please bring the book to the library for confirmation.');
     }

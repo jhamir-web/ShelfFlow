@@ -7,6 +7,8 @@ use App\Http\Controllers\Admin\BorrowingController as AdminBorrowingController;
 use App\Http\Controllers\Admin\CategoryController;
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
 use App\Http\Controllers\Admin\FineController as AdminFineController;
+use App\Http\Controllers\Admin\LibrarySettingController;
+use App\Http\Controllers\Admin\NotificationController as AdminNotificationController;
 use App\Http\Controllers\Admin\ReportController as AdminReportController;
 use App\Http\Controllers\Admin\ReturnController as AdminReturnController;
 use App\Http\Controllers\BookCoverController;
@@ -18,23 +20,26 @@ use App\Http\Controllers\Borrower\FineController as BorrowerFineController;
 use App\Http\Controllers\Borrower\NotificationController as BorrowerNotificationController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
-use Inertia\Inertia;
 
-Route::get('/', function () {
-    return Inertia::render('Welcome');
-})->name('home');
-
-Route::get('books/{book}/cover', BookCoverController::class)
-    ->middleware('auth')
-    ->name('books.cover');
-
-Route::get('dashboard', function (Request $request) {
+$redirectToRoleDashboard = function (Request $request) {
     if ($request->user()->isAdmin()) {
         return to_route('admin.dashboard');
     }
 
     return to_route('borrower.dashboard');
-})->middleware(['auth', 'verified'])->name('dashboard');
+};
+
+Route::get('/', $redirectToRoleDashboard)
+    ->middleware(['auth', 'verified'])
+    ->name('home');
+
+Route::get('books/{book}/cover', BookCoverController::class)
+    ->middleware('auth')
+    ->name('books.cover');
+
+Route::get('dashboard', $redirectToRoleDashboard)
+    ->middleware(['auth', 'verified'])
+    ->name('dashboard');
 
 Route::middleware(['auth', 'verified', 'role:admin'])
     ->prefix('admin')
@@ -67,6 +72,11 @@ Route::middleware(['auth', 'verified', 'role:admin'])
         Route::post('charges/{charge}/pay', [AdminBookChargeController::class, 'markPaid'])->name('charges.pay');
 
         Route::get('reports', [AdminReportController::class, 'index'])->name('reports.index');
+        Route::get('settings', [LibrarySettingController::class, 'edit'])->name('settings.edit');
+        Route::put('settings', [LibrarySettingController::class, 'update'])->name('settings.update');
+        Route::post('notifications/{notification}/open', [AdminNotificationController::class, 'open'])->name('notifications.open');
+        Route::post('notifications/{notification}/read', [AdminNotificationController::class, 'markAsRead'])->name('notifications.read');
+        Route::post('notifications/read-all', [AdminNotificationController::class, 'markAllAsRead'])->name('notifications.read-all');
     });
 
 Route::middleware(['auth', 'verified', 'role:borrower'])

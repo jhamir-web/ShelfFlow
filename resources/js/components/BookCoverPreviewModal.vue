@@ -44,21 +44,14 @@ onBeforeUnmount(() => {
 
 <template>
     <Teleport to="body">
-        <Transition
-            enter-active-class="transition-opacity duration-150"
-            enter-from-class="opacity-0"
-            enter-to-class="opacity-100"
-            leave-active-class="transition-opacity duration-150"
-            leave-from-class="opacity-100"
-            leave-to-class="opacity-0"
-        >
+        <Transition name="shelf-modal">
             <div
                 v-if="open && src"
                 role="dialog"
                 aria-modal="true"
                 :aria-label="alt"
                 @click="emit('close')"
-                class="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/85 p-4 backdrop-blur-xs"
+                class="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-slate-950/85 p-3 backdrop-blur-xs sm:p-4"
             >
                 <button
                     type="button"
@@ -73,7 +66,7 @@ onBeforeUnmount(() => {
                     :src="src"
                     :alt="alt"
                     @click.stop
-                    class="max-h-[85dvh] max-w-[90vw] rounded-lg object-contain shadow-2xl"
+                    class="shelf-modal-panel max-h-[85dvh] max-w-[94vw] rounded-lg object-contain shadow-2xl sm:max-w-[90vw]"
                 />
             </div>
         </Transition>

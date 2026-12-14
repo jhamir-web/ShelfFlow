@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Borrower;
 use App\Http\Controllers\Controller;
 use App\Models\Borrowing;
 use App\Models\Fine;
+use App\Models\LibrarySetting;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -14,6 +15,7 @@ class DashboardController extends Controller
     public function index(Request $request): Response
     {
         $user = $request->user();
+        $settings = LibrarySetting::current();
         $todayStart = now('Asia/Manila')->startOfDay();
 
         $currentlyBorrowed = $user->borrowings()
@@ -74,6 +76,8 @@ class DashboardController extends Controller
             ->get(['id', 'book_id', 'returned_at']);
 
         return Inertia::render('borrower/Dashboard', [
+            'fineRatePerWorkingDay' => (float) $settings->fine_rate_per_working_day,
+            'maxActiveBorrowings' => $settings->max_active_borrowings,
             'stats' => [
                 'currentlyBorrowed' => $currentlyBorrowed,
                 'pendingRequests' => $pendingRequests,

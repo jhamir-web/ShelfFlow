@@ -6,8 +6,16 @@
 
         <title inertia>{{ config('app.name', 'Laravel') }}</title>
 
+        <script>
+            const appearance = localStorage.getItem('appearance');
+            const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+            if (appearance === 'dark' || (appearance === 'system' && prefersDark)) {
+                document.documentElement.classList.add('dark');
+            }
+        </script>
+
         <link rel="preconnect" href="https://fonts.bunny.net">
-        <link href="https://fonts.bunny.net/css?family=instrument-sans:400,500,600" rel="stylesheet" />
+        <link href="https://fonts.bunny.net/css?family=poppins:400,500,600" rel="stylesheet" />
 
         @routes
         @vite(['resources/js/app.ts'])

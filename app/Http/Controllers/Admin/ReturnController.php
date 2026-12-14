@@ -7,6 +7,7 @@ use App\Models\Book;
 use App\Models\BookCharge;
 use App\Models\Borrowing;
 use App\Models\Fine;
+use App\Models\LibrarySetting;
 use App\Services\NotificationService;
 use App\Services\WorkingDayCalculator;
 use Illuminate\Http\RedirectResponse;
@@ -133,7 +134,7 @@ class ReturnController extends Controller
                         [
                             'user_id' => $lockedBorrowing->user_id,
                             'overdue_days' => $overdueDays,
-                            'amount' => $overdueDays * Fine::RATE_PER_DAY,
+                            'amount' => $overdueDays * (float) LibrarySetting::current()->fine_rate_per_working_day,
                             'status' => Fine::STATUS_UNPAID,
                         ],
                     );

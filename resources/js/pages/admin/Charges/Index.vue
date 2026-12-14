@@ -89,17 +89,17 @@ const formatDate = (value: string | null) => {
             </div>
 
             <div class="grid gap-4 sm:grid-cols-2">
-                <div class="shadow-xs rounded-xl border border-slate-200 bg-white p-5">
+                <div class="shelf-surface p-5">
                     <p class="text-xs font-medium uppercase tracking-wider text-slate-500">Outstanding Unpaid Charges</p>
                     <p class="mt-1 text-2xl font-bold text-red-600">₱{{ summary.totalUnpaid.toFixed(2) }}</p>
                 </div>
-                <div class="shadow-xs rounded-xl border border-slate-200 bg-white p-5">
+                <div class="shelf-surface p-5">
                     <p class="text-xs font-medium uppercase tracking-wider text-slate-500">Total Collected</p>
                     <p class="mt-1 text-2xl font-bold text-emerald-600">₱{{ summary.totalPaid.toFixed(2) }}</p>
                 </div>
             </div>
 
-            <div class="shadow-xs flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 sm:flex-row sm:items-center">
+            <div class="shelf-toolbar sm:flex-row sm:items-center">
                 <form @submit.prevent="applyFilters" class="flex flex-1 flex-wrap items-center gap-2.5">
                     <div class="relative min-w-[220px] flex-1">
                         <Search class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -123,7 +123,7 @@ const formatDate = (value: string | null) => {
                 </form>
             </div>
 
-            <div class="shadow-xs overflow-hidden rounded-xl border border-slate-200 bg-white">
+            <div class="shelf-table-shell">
                 <div v-if="charges.data.length === 0" class="flex flex-col items-center justify-center px-6 py-16 text-center">
                     <Receipt class="h-10 w-10 text-slate-300" />
                     <h3 class="mt-4 text-base font-semibold text-[#0F172A]">No book charges found</h3>

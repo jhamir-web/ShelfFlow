@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Book;
 use App\Models\Borrowing;
+use App\Models\LibrarySetting;
 use App\Services\NotificationService;
 use App\Services\WorkingDayCalculator;
 use Illuminate\Http\RedirectResponse;
@@ -72,9 +73,9 @@ class BorrowingController extends Controller
 
             $borrower = $lockedBorrowing->user;
 
-            if ($borrower->hasUnpaidFines()) {
+            if ($borrower->hasAnyUnpaidCharges()) {
                 throw ValidationException::withMessages([
-                    'borrowing' => 'Borrower has unpaid fines and cannot be issued books.',
+                    'borrowing' => 'Borrower has unpaid fines or book charges and cannot be issued books.',
                 ]);
             }
 
@@ -84,9 +85,11 @@ class BorrowingController extends Controller
                 ->lockForUpdate()
                 ->count();
 
-            if ($activeCount >= 3) {
+            $settings = LibrarySetting::current();
+
+            if ($activeCount >= $settings->max_active_borrowings) {
                 throw ValidationException::withMessages([
-                    'borrowing' => 'Borrower has reached the maximum of 3 active borrowed books.',
+                    'borrowing' => 'Borrower has reached the maximum number of active borrowed books.',
                 ]);
             }
 
@@ -108,7 +111,7 @@ class BorrowingController extends Controller
                 'status' => Borrowing::STATUS_APPROVED,
                 'approved_by' => $admin->id,
                 'borrowed_at' => $issuedAt,
-                'due_date' => $calculator->addWorkingDays($issuedAt, 3),
+                'due_date' => $calculator->addWorkingDays($issuedAt, $settings->borrowing_period_days),
             ]);
 
             $dueFormatted = $lockedBorrowing->due_date->timezone('Asia/Manila')->format('M d, Y');

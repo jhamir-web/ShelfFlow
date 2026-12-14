@@ -117,7 +117,7 @@ const formatDate = (value: string | null) => {
                 {{ borrowingError }}
             </div>
 
-            <div class="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-xs sm:flex-row sm:items-center">
+            <div class="shelf-toolbar sm:flex-row sm:items-center">
                 <form @submit.prevent="applyFilters" class="flex flex-1 flex-wrap items-center gap-2.5">
                     <div class="relative min-w-[220px] flex-1">
                         <Search class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -145,7 +145,7 @@ const formatDate = (value: string | null) => {
                 </form>
             </div>
 
-            <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs">
+            <div class="shelf-table-shell">
                 <div v-if="borrowings.data.length === 0" class="flex flex-col items-center justify-center px-6 py-16 text-center">
                     <ClipboardList class="h-10 w-10 text-slate-300" />
                     <h3 class="mt-4 text-base font-semibold text-[#0F172A]">No borrowing requests found</h3>

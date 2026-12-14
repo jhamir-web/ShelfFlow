@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Book;
 use App\Models\Borrowing;
 use App\Models\Category;
+use App\Models\LibrarySetting;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -15,6 +16,7 @@ class BrowseBookController extends Controller
     public function index(Request $request): Response
     {
         $user = $request->user();
+        $settings = LibrarySetting::current();
         $search = trim((string) $request->query('search', ''));
         $categoryId = $request->query('category_id', '');
 
@@ -52,6 +54,7 @@ class BrowseBookController extends Controller
             ],
             'borrowingSummary' => [
                 'activeApprovedCount' => $activeBorrowings->where('status', Borrowing::STATUS_APPROVED)->count(),
+                'maxActiveBorrowings' => $settings->max_active_borrowings,
                 'hasUnpaidFines' => $user->hasUnpaidFines(),
                 'pendingBookIds' => $activeBorrowings->where('status', Borrowing::STATUS_PENDING)->pluck('book_id')->values(),
                 'approvedBookIds' => $activeBorrowings->where('status', Borrowing::STATUS_APPROVED)->pluck('book_id')->values(),

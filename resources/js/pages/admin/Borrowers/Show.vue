@@ -79,7 +79,7 @@ const confirmDeactivate = () => {
 
     <ShelfFlowLayout :title="borrower.name" :breadcrumbs="breadcrumbs">
         <div class="space-y-6">
-            <div class="shadow-xs flex flex-col gap-4 rounded-xl border border-slate-200 bg-white p-5 sm:flex-row sm:items-center sm:justify-between">
+            <div class="shelf-surface flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                     <div class="flex items-center gap-3">
                         <h2 class="text-lg font-semibold text-[#0F172A]">{{ borrower.name }}</h2>
@@ -116,25 +116,25 @@ const confirmDeactivate = () => {
             </div>
 
             <div class="grid gap-4 sm:grid-cols-4">
-                <div class="shadow-xs rounded-xl border border-slate-200 bg-white p-4">
+                <div class="shelf-surface p-4">
                     <p class="text-xs text-slate-500">Active Borrowings</p>
                     <p class="mt-1 text-xl font-bold text-[#0F172A]">{{ summary.activeBorrowings }}</p>
                 </div>
-                <div class="shadow-xs rounded-xl border border-slate-200 bg-white p-4">
+                <div class="shelf-surface p-4">
                     <p class="text-xs text-slate-500">Pending Requests</p>
                     <p class="mt-1 text-xl font-bold text-[#0F172A]">{{ summary.pendingRequests }}</p>
                 </div>
-                <div class="shadow-xs rounded-xl border border-slate-200 bg-white p-4">
+                <div class="shelf-surface p-4">
                     <p class="text-xs text-slate-500">Unpaid Overdue Fines</p>
                     <p class="mt-1 text-xl font-bold text-red-600">₱{{ summary.unpaidFines.toFixed(2) }}</p>
                 </div>
-                <div class="shadow-xs rounded-xl border border-slate-200 bg-white p-4">
+                <div class="shelf-surface p-4">
                     <p class="text-xs text-slate-500">Unpaid Book Charges</p>
                     <p class="mt-1 text-xl font-bold text-red-600">₱{{ summary.unpaidCharges.toFixed(2) }}</p>
                 </div>
             </div>
 
-            <div class="shadow-xs rounded-xl border border-slate-200 bg-white p-5">
+            <div class="shelf-surface p-5">
                 <h3 class="mb-4 text-base font-semibold text-[#0F172A]">Borrowing History</h3>
                 <p v-if="borrowings.length === 0" class="text-sm text-slate-500">No borrowing records yet.</p>
                 <div v-else class="overflow-x-auto">
@@ -159,11 +159,12 @@ const confirmDeactivate = () => {
         </div>
 
         <!-- Deactivation Confirmation Modal -->
-        <div
-            v-if="showDeactivateModal"
-            class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs"
-        >
-            <div class="w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-xl">
+        <Transition name="shelf-modal">
+            <div
+                v-if="showDeactivateModal"
+                class="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-900/60 p-3 backdrop-blur-xs sm:p-4"
+            >
+            <div class="shelf-modal-panel my-4 max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-xl border border-slate-200 bg-white p-4 shadow-xl sm:p-6">
                 <h2 class="text-lg font-semibold text-[#0F172A]">Deactivate Borrower Account</h2>
                 <p class="mt-2 text-sm text-slate-600">
                     Are you sure you want to deactivate <span class="font-semibold text-[#0F172A]">{{ borrower.name }}</span>? This borrower will no longer be able to access their account or submit new borrowing requests.
@@ -190,6 +191,7 @@ const confirmDeactivate = () => {
                     </Button>
                 </div>
             </div>
-        </div>
+            </div>
+        </Transition>
     </ShelfFlowLayout>
 </template>

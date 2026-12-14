@@ -30,4 +30,27 @@ export default defineConfig({
             plugins: [tailwindcss, autoprefixer],
         },
     },
+
+server: {
+        host: '0.0.0.0',
+        port: 5173,
+        strictPort: true,
+        cors: true,
+        origin: 'http://192.168.202.102:5173',
+
+
+        hmr: {
+            host: '192.168.202.102',
+            protocol: 'ws',
+            clientPort: 5173,
+        },
+
+
+        watch: {
+            usePolling: true,
+        },
+    },
 });
+
+
+

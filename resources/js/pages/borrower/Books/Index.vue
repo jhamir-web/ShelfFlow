@@ -48,6 +48,7 @@ interface Props {
     };
     borrowingSummary: {
         activeApprovedCount: number;
+        maxActiveBorrowings: number;
         hasUnpaidFines: boolean;
         pendingBookIds: number[];
         approvedBookIds: number[];
@@ -119,7 +120,7 @@ const isApproved = (bookId: number) => props.borrowingSummary.approvedBookIds.in
 const canRequest = (book: Book) =>
     book.available_copies > 0 &&
     !props.borrowingSummary.hasUnpaidFines &&
-    props.borrowingSummary.activeApprovedCount < 3 &&
+    props.borrowingSummary.activeApprovedCount < props.borrowingSummary.maxActiveBorrowings &&
     !isPending(book.id) &&
     !isApproved(book.id);
 </script>
@@ -143,9 +144,9 @@ const canRequest = (book: Book) =>
             </div>
 
             <!-- Search & Category Filter -->
-            <div class="flex flex-col gap-3 rounded-xl border border-slate-200 bg-[#FFFFFF] p-4 shadow-xs sm:flex-row sm:items-center sm:justify-between">
+            <div class="shelf-toolbar sm:flex-row sm:items-center sm:justify-between">
                 <form @submit.prevent="applyFilters" class="flex flex-1 flex-wrap items-center gap-2.5">
-                    <div class="relative min-w-[220px] flex-1">
+                    <div class="relative min-w-0 flex-1 sm:min-w-[220px]">
                         <Search class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                         <Input
                             v-model="search"
@@ -178,13 +179,16 @@ const canRequest = (book: Book) =>
                     </Button>
                 </form>
 
-                <div class="text-xs font-medium text-slate-500">
-                    Active Borrowings: <span class="font-semibold text-[#0F172A]">{{ borrowingSummary.activeApprovedCount }} / 3</span>
+                <div class="shrink-0 rounded-xl bg-slate-50 px-3 py-2 text-xs font-medium text-slate-500">
+                    Active Borrowings:
+                    <span class="font-semibold text-[#0F172A]">
+                        {{ borrowingSummary.activeApprovedCount }} / {{ borrowingSummary.maxActiveBorrowings }}
+                    </span>
                 </div>
             </div>
 
             <!-- Book Grid -->
-            <div v-if="books.data.length === 0" class="flex flex-col items-center justify-center rounded-xl border border-slate-200 bg-white px-6 py-16 text-center shadow-xs">
+            <div v-if="books.data.length === 0" class="shelf-surface flex flex-col items-center justify-center px-6 py-16 text-center">
                 <BookOpen class="h-10 w-10 text-slate-300" />
                 <h3 class="mt-4 text-base font-semibold text-[#0F172A]">No books found</h3>
                 <p class="mt-1 text-sm text-slate-500">Try adjusting your search or category filter.</p>
@@ -194,21 +198,25 @@ const canRequest = (book: Book) =>
                 <div
                     v-for="book in books.data"
                     :key="book.id"
-                    class="flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs transition-shadow hover:shadow-md"
+                    class="shelf-surface flex flex-col overflow-hidden transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-sm"
                 >
                     <button
                         v-if="book.cover_url"
                         type="button"
                         @click="openCoverPreview(book.cover_url, book.title)"
                         :aria-label="`Preview cover for ${book.title}`"
-                        class="flex h-44 w-full cursor-zoom-in items-center justify-center overflow-hidden bg-slate-100 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[#2563EB]"
+                        class="shelf-book-cover-frame h-[200px] cursor-zoom-in bg-[#F1F5F9] p-5 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[#2563EB] sm:h-[240px]"
                     >
-                        <img :src="book.cover_url" :alt="`${book.title} cover`" class="h-full w-full object-cover transition-transform duration-200 hover:scale-105" />
+                        <img
+                            :src="book.cover_url"
+                            :alt="`${book.title} cover`"
+                            class="max-h-full max-w-full rounded-lg object-contain shadow-sm transition-transform duration-200 hover:scale-[1.02]"
+                        />
                     </button>
-                    <div v-else class="flex h-44 items-center justify-center bg-slate-100">
+                    <div v-else class="shelf-book-cover-frame h-[200px] bg-[#F1F5F9] sm:h-[240px]">
                         <BookOpen class="h-12 w-12 text-slate-300" />
                     </div>
-                    <div class="flex flex-1 flex-col p-4">
+                    <div class="flex flex-1 flex-col p-5">
                         <div class="flex items-start justify-between gap-2">
                             <span class="inline-flex rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700">
                                 {{ book.category?.name ?? 'General' }}
@@ -222,8 +230,8 @@ const canRequest = (book: Book) =>
                                 {{ book.available_copies }} / {{ book.total_copies }} avail
                             </span>
                         </div>
-                        <h3 class="mt-3 line-clamp-1 font-semibold text-[#0F172A]">{{ book.title }}</h3>
-                        <p class="mt-0.5 line-clamp-1 text-xs text-slate-500">{{ book.author }}</p>
+                        <h3 class="mt-4 line-clamp-2 min-h-12 font-semibold leading-6 text-[#0F172A]">{{ book.title }}</h3>
+                        <p class="mt-1 line-clamp-1 text-sm text-slate-500">{{ book.author }}</p>
 
                         <div class="mt-auto flex items-center gap-2 pt-4">
                             <Button
@@ -268,10 +276,11 @@ const canRequest = (book: Book) =>
         </div>
 
         <!-- Book Details Modal -->
-        <div v-if="selectedBook" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs">
-            <div class="w-full max-w-lg rounded-xl border border-slate-200 bg-white p-6 shadow-xl">
+        <Transition name="shelf-modal">
+            <div v-if="selectedBook" class="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-900/60 p-4 backdrop-blur-xs">
+            <div class="shelf-modal-panel max-h-[calc(100dvh-2rem)] w-full max-w-lg overflow-y-auto rounded-xl border border-slate-200 bg-white p-4 shadow-xl sm:p-6">
                 <div class="flex items-start justify-between gap-4">
-                    <div class="flex items-start gap-4">
+                    <div class="flex min-w-0 items-start gap-3 sm:gap-4">
                         <button
                             v-if="selectedBook.cover_url"
                             type="button"
@@ -288,11 +297,11 @@ const canRequest = (book: Book) =>
                         <div v-else class="flex h-24 w-16 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-slate-100">
                             <BookOpen class="h-6 w-6 text-slate-300" />
                         </div>
-                        <div>
+                        <div class="min-w-0">
                             <span class="inline-flex rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700">
                                 {{ selectedBook.category?.name ?? 'General' }}
                             </span>
-                            <h2 class="mt-2 text-xl font-bold text-[#0F172A]">{{ selectedBook.title }}</h2>
+                            <h2 class="mt-2 break-words text-lg font-bold text-[#0F172A] sm:text-xl">{{ selectedBook.title }}</h2>
                             <p class="text-sm text-slate-600">by {{ selectedBook.author }}</p>
                         </div>
                     </div>
@@ -309,7 +318,7 @@ const canRequest = (book: Book) =>
                     <p v-if="selectedBook.description" class="pt-2 leading-relaxed">{{ selectedBook.description }}</p>
                 </div>
 
-                <div class="mt-6 flex justify-end gap-2">
+                <div class="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
                     <Button type="button" variant="outline" @click="selectedBook = null" class="rounded-lg border-slate-300">
                         Close
                     </Button>
@@ -324,7 +333,8 @@ const canRequest = (book: Book) =>
                     </Button>
                 </div>
             </div>
-        </div>
+            </div>
+        </Transition>
 
         <BookCoverPreviewModal
             :open="previewModal.open"

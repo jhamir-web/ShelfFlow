@@ -7,6 +7,16 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Notification extends Model
 {
+    public const TYPE_ADMIN_REGISTRATION = 'admin_registration';
+    public const TYPE_ADMIN_BORROWING_REQUEST = 'admin_borrowing_request';
+    public const TYPE_ADMIN_RETURN_REQUEST = 'admin_return_request';
+
+    public const ADMIN_ACTIVITY_TYPES = [
+        self::TYPE_ADMIN_REGISTRATION,
+        self::TYPE_ADMIN_BORROWING_REQUEST,
+        self::TYPE_ADMIN_RETURN_REQUEST,
+    ];
+
     protected $fillable = [
         'user_id',
         'type',

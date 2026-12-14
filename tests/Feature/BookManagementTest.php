@@ -233,6 +233,63 @@ class BookManagementTest extends TestCase
             );
     }
 
+    public function test_inventory_summary_uses_all_books_and_active_borrowing_records(): void
+    {
+        $admin = $this->createAdmin();
+        $borrower = User::factory()->create();
+        $category = Category::create(['name' => 'Fiction']);
+
+        $availableBook = Book::create([
+            'title' => 'Dune',
+            'isbn' => '100-1',
+            'author' => 'Frank Herbert',
+            'category_id' => $category->id,
+            'total_copies' => 5,
+            'available_copies' => 3,
+        ]);
+        $outOfStockBook = Book::create([
+            'title' => 'Foundation',
+            'isbn' => '100-2',
+            'author' => 'Isaac Asimov',
+            'category_id' => $category->id,
+            'total_copies' => 2,
+            'available_copies' => 0,
+        ]);
+
+        Borrowing::create([
+            'user_id' => $borrower->id,
+            'book_id' => $availableBook->id,
+            'status' => Borrowing::STATUS_APPROVED,
+            'requested_at' => now(),
+            'borrowed_at' => now(),
+        ]);
+        Borrowing::create([
+            'user_id' => $borrower->id,
+            'book_id' => $outOfStockBook->id,
+            'status' => Borrowing::STATUS_PENDING,
+            'requested_at' => now(),
+        ]);
+        Borrowing::create([
+            'user_id' => $borrower->id,
+            'book_id' => $outOfStockBook->id,
+            'status' => Borrowing::STATUS_RETURNED,
+            'requested_at' => now(),
+            'returned_at' => now(),
+        ]);
+
+        $this->actingAs($admin)
+            ->get('/admin/books?availability=available')
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->where('inventory.total_titles', 2)
+                ->where('inventory.available_copies', 3)
+                ->where('inventory.borrowed_copies', 1)
+                ->where('inventory.out_of_stock_titles', 1)
+                ->has('books.data', 1)
+                ->where('books.data.0.title', 'Dune')
+            );
+    }
+
     public function test_book_with_active_borrowings_cannot_be_deleted(): void
     {
         $admin = $this->createAdmin();

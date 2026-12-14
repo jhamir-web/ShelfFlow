@@ -116,7 +116,7 @@ const formatDate = (value: string | null) => {
                 {{ borrowError }}
             </div>
 
-            <div class="flex items-center justify-between rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
+            <div class="shelf-toolbar flex-row items-center justify-between">
                 <select
                     v-model="statusFilter"
                     @change="applyFilter"
@@ -137,7 +137,7 @@ const formatDate = (value: string | null) => {
                 </Link>
             </div>
 
-            <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs">
+            <div class="shelf-table-shell">
                 <div v-if="borrowings.data.length === 0" class="flex flex-col items-center justify-center px-6 py-16 text-center">
                     <BookMarked class="h-10 w-10 text-slate-300" />
                     <h3 class="mt-4 text-base font-semibold text-[#0F172A]">No borrowing records</h3>

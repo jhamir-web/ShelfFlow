@@ -31,6 +31,22 @@ class NotificationService
         ]);
     }
 
+    public function notifyAdmins(string $type, string $title, string $message, string $eventKey): void
+    {
+        foreach (User::query()
+            ->where('role', User::ROLE_ADMIN)
+            ->where('is_active', true)
+            ->pluck('id') as $adminId) {
+            $this->notify(
+                (int) $adminId,
+                $type,
+                $title,
+                $message,
+                "admin:{$eventKey}"
+            );
+        }
+    }
+
     /**
      * Generate due-soon and overdue reminders for a borrower without duplicates.
      */

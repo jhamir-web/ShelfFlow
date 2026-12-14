@@ -89,7 +89,7 @@ const formatDate = (value: string | null) => {
     <ShelfFlowLayout title="Reports" :breadcrumbs="breadcrumbs">
         <div class="space-y-6">
             <!-- Date Range Filter -->
-            <div class="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-xs sm:flex-row sm:items-end sm:justify-between">
+            <div class="shelf-toolbar sm:flex-row sm:items-end sm:justify-between">
                 <form @submit.prevent="applyFilters" class="flex flex-wrap items-end gap-3">
                     <div>
                         <label class="mb-1 block text-xs font-medium text-slate-600">Start Date</label>
@@ -116,7 +116,7 @@ const formatDate = (value: string | null) => {
 
             <!-- Summary Cards -->
             <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+                <div class="shelf-surface p-5">
                     <p class="text-xs font-medium uppercase tracking-wider text-slate-500">Borrowing Volume</p>
                     <p class="mt-2 text-2xl font-bold text-[#0F172A]">{{ summary.totalRequests }}</p>
                     <p class="mt-1 text-xs text-slate-500">
@@ -124,7 +124,7 @@ const formatDate = (value: string | null) => {
                     </p>
                 </div>
 
-                <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+                <div class="shelf-surface p-5">
                     <p class="text-xs font-medium uppercase tracking-wider text-slate-500">Total Collected</p>
                     <p class="mt-2 text-2xl font-bold text-emerald-600">{{ formatCurrency(summary.totalCollected) }}</p>
                     <p class="mt-1 text-xs text-slate-500">
@@ -132,7 +132,7 @@ const formatDate = (value: string | null) => {
                     </p>
                 </div>
 
-                <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+                <div class="shelf-surface p-5">
                     <p class="text-xs font-medium uppercase tracking-wider text-slate-500">Total Outstanding</p>
                     <p class="mt-2 text-2xl font-bold text-red-600">{{ formatCurrency(summary.totalOutstanding) }}</p>
                     <p class="mt-1 text-xs text-slate-500">
@@ -140,7 +140,7 @@ const formatDate = (value: string | null) => {
                     </p>
                 </div>
 
-                <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+                <div class="shelf-surface p-5">
                     <p class="text-xs font-medium uppercase tracking-wider text-slate-500">Inventory & Condition</p>
                     <p class="mt-2 text-2xl font-bold text-[#0F172A]">{{ summary.availableCopies }} / {{ summary.totalCopies }}</p>
                     <p class="mt-1 text-xs text-slate-500">
@@ -150,7 +150,7 @@ const formatDate = (value: string | null) => {
             </div>
 
             <!-- Transactions Table -->
-            <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs">
+            <div class="shelf-table-shell">
                 <div class="border-b border-slate-200 px-6 py-4">
                     <h2 class="text-base font-semibold text-[#0F172A]">Borrowing Transactions</h2>
                 </div>

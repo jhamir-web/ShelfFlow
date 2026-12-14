@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Book;
+use App\Models\Borrowing;
 use App\Models\Category;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -18,6 +19,13 @@ class BookController extends Controller
         $search = trim((string) $request->query('search', ''));
         $categoryId = $request->query('category_id', '');
         $availability = $request->query('availability', '');
+
+        $inventory = Book::query()
+            ->selectRaw(
+                'COUNT(*) as total_titles, COALESCE(SUM(available_copies), 0) as available_copies, '.
+                'COALESCE(SUM(CASE WHEN available_copies = 0 THEN 1 ELSE 0 END), 0) as out_of_stock_titles'
+            )
+            ->first();
 
         $books = Book::query()
             ->select([
@@ -48,6 +56,15 @@ class BookController extends Controller
 
         return Inertia::render('admin/Books/Index', [
             'books' => $books,
+            'inventory' => [
+                'total_titles' => (int) $inventory->total_titles,
+                'available_copies' => (int) $inventory->available_copies,
+                'borrowed_copies' => Borrowing::query()
+                    ->where('status', Borrowing::STATUS_APPROVED)
+                    ->whereNull('returned_at')
+                    ->count(),
+                'out_of_stock_titles' => (int) $inventory->out_of_stock_titles,
+            ],
             'categories' => Category::orderBy('name')->get(['id', 'name']),
             'filters' => [
                 'search' => $search,
