@@ -43,7 +43,7 @@ class BrowseBookController extends Controller
 
         $activeBorrowings = $user->borrowings()
             ->whereIn('status', [Borrowing::STATUS_PENDING, Borrowing::STATUS_APPROVED])
-            ->get(['book_id', 'status']);
+            ->get(['id', 'book_id', 'status', 'return_status']);
 
         return Inertia::render('borrower/Books/Index', [
             'books' => $books,
@@ -58,6 +58,14 @@ class BrowseBookController extends Controller
                 'hasUnpaidFines' => $user->hasUnpaidFines(),
                 'pendingBookIds' => $activeBorrowings->where('status', Borrowing::STATUS_PENDING)->pluck('book_id')->values(),
                 'approvedBookIds' => $activeBorrowings->where('status', Borrowing::STATUS_APPROVED)->pluck('book_id')->values(),
+                'approvedBorrowings' => $activeBorrowings
+                    ->where('status', Borrowing::STATUS_APPROVED)
+                    ->map(fn (Borrowing $borrowing) => [
+                        'book_id' => $borrowing->book_id,
+                        'borrowing_id' => $borrowing->id,
+                        'return_status' => $borrowing->return_status,
+                    ])
+                    ->values(),
             ],
         ]);
     }

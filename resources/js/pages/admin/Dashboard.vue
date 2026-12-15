@@ -1,18 +1,10 @@
 <script setup lang="ts">
 import BookCoverThumbnail from '@/components/BookCoverThumbnail.vue';
+import { useBorrowingRealtime } from '@/composables/useBorrowingRealtime';
 import ShelfFlowLayout from '@/layouts/ShelfFlowLayout.vue';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link } from '@inertiajs/vue3';
-import {
-    AlertTriangle,
-    BookMarked,
-    BookOpen,
-    ClipboardList,
-    Library,
-    Receipt,
-    RotateCcw,
-    Users,
-} from 'lucide-vue-next';
+import { AlertTriangle, BookMarked, BookOpen, ClipboardList, Library, Receipt, RotateCcw, Users } from 'lucide-vue-next';
 
 interface Props {
     borrowingPeriodDays: number;
@@ -57,6 +49,8 @@ interface Props {
 
 defineProps<Props>();
 
+useBorrowingRealtime(['stats', 'recentTransactions']);
+
 const breadcrumbs: BreadcrumbItem[] = [
     { title: 'Admin', href: route('admin.dashboard') },
     { title: 'Dashboard', href: route('admin.dashboard') },
@@ -94,7 +88,9 @@ const formatDate = (value: string | null) => {
                     >
                         <div class="flex items-center justify-between gap-3">
                             <p class="text-sm font-medium text-slate-500">Book titles</p>
-                            <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-blue-50 text-[#2563EB]"><BookOpen class="h-5 w-5" /></span>
+                            <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-blue-50 text-[#2563EB]"
+                                ><BookOpen class="h-5 w-5"
+                            /></span>
                         </div>
                         <div>
                             <p class="mt-3 text-3xl font-semibold tracking-tight text-[#0F172A]">{{ stats.totalBooks }}</p>
@@ -105,7 +101,9 @@ const formatDate = (value: string | null) => {
                     <Link :href="route('admin.borrowers.index')" class="shelf-kpi-card">
                         <div class="flex items-center justify-between gap-3">
                             <p class="text-sm font-medium text-slate-500">Borrowers</p>
-                            <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-accent text-accent-foreground"><Users class="h-5 w-5" /></span>
+                            <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-accent text-accent-foreground"
+                                ><Users class="h-5 w-5"
+                            /></span>
                         </div>
                         <div>
                             <p class="mt-3 text-3xl font-semibold tracking-tight text-[#0F172A]">{{ stats.totalBorrowers }}</p>
@@ -116,7 +114,9 @@ const formatDate = (value: string | null) => {
                     <Link :href="route('admin.borrowings.active')" class="shelf-kpi-card">
                         <div class="flex items-center justify-between gap-3">
                             <p class="text-sm font-medium text-slate-500">Currently borrowed</p>
-                            <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-accent text-accent-foreground"><BookMarked class="h-5 w-5" /></span>
+                            <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-accent text-accent-foreground"
+                                ><BookMarked class="h-5 w-5"
+                            /></span>
                         </div>
                         <div>
                             <p class="mt-3 text-3xl font-semibold tracking-tight text-[#0F172A]">{{ stats.currentlyBorrowed }}</p>
@@ -127,10 +127,14 @@ const formatDate = (value: string | null) => {
                     <Link :href="route('admin.fines.index')" class="shelf-kpi-card">
                         <div class="flex items-center justify-between gap-3">
                             <p class="text-sm font-medium text-slate-500">Outstanding fines</p>
-                            <span class="shelf-danger-emphasis flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-rose-50"><Receipt class="h-5 w-5" /></span>
+                            <span class="shelf-danger-emphasis flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-rose-50"
+                                ><Receipt class="h-5 w-5"
+                            /></span>
                         </div>
                         <div>
-                            <p class="shelf-danger-emphasis mt-3 text-2xl font-semibold tracking-tight">{{ formatCurrency(stats.outstandingFines) }}</p>
+                            <p class="shelf-danger-emphasis mt-3 text-2xl font-semibold tracking-tight">
+                                {{ formatCurrency(stats.outstandingFines) }}
+                            </p>
                             <p class="mt-1 text-xs text-slate-500">Unpaid overdue fines</p>
                         </div>
                     </Link>
@@ -177,20 +181,24 @@ const formatDate = (value: string | null) => {
                             <p class="shelf-eyebrow">CIRCULATION</p>
                             <h2 class="mt-1 text-base font-semibold text-[#0F172A]">Recent borrowing activity</h2>
                         </div>
-                        <Link :href="route('admin.borrowings.index')" class="shrink-0 rounded-lg px-3 py-2 text-xs font-semibold text-[#2563EB] hover:bg-blue-50">
+                        <Link
+                            :href="route('admin.borrowings.index')"
+                            class="shrink-0 rounded-lg px-3 py-2 text-xs font-semibold text-[#2563EB] hover:bg-blue-50"
+                        >
                             View all
                         </Link>
                     </div>
 
-                    <p v-if="recentTransactions.length === 0" class="py-8 text-center text-sm text-slate-500">
-                        No borrowing transactions yet.
-                    </p>
+                    <p v-if="recentTransactions.length === 0" class="py-8 text-center text-sm text-slate-500">No borrowing transactions yet.</p>
                     <div v-else class="divide-y divide-slate-100">
                         <div v-for="tx in recentTransactions" :key="tx.id" class="shelf-activity-item">
                             <BookCoverThumbnail :src="tx.book.cover_url" :alt="`${tx.book.title} cover`" class="w-11" />
                             <div class="min-w-0 flex-1">
                                 <p class="truncate text-sm font-semibold text-[#0F172A]">{{ tx.book.title }}</p>
-                                <p class="mt-0.5 truncate text-xs text-slate-500">{{ tx.user?.name ?? tx.borrower_name ?? 'Deleted borrower' }} <span aria-hidden="true">·</span> {{ formatDate(tx.requested_at) }}</p>
+                                <p class="mt-0.5 truncate text-xs text-slate-500">
+                                    {{ tx.user?.name ?? tx.borrower_name ?? 'Deleted borrower' }} <span aria-hidden="true">·</span>
+                                    {{ formatDate(tx.requested_at) }}
+                                </p>
                             </div>
                             <span class="shrink-0 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium capitalize text-slate-700">
                                 {{ tx.status }}
@@ -206,19 +214,22 @@ const formatDate = (value: string | null) => {
                             <p class="shelf-eyebrow">COLLECTION</p>
                             <h2 class="mt-1 text-base font-semibold text-[#0F172A]">Popular books</h2>
                         </div>
-                        <Link :href="route('admin.books.index')" class="shrink-0 rounded-lg px-3 py-2 text-xs font-semibold text-[#2563EB] hover:bg-blue-50">
+                        <Link
+                            :href="route('admin.books.index')"
+                            class="shrink-0 rounded-lg px-3 py-2 text-xs font-semibold text-[#2563EB] hover:bg-blue-50"
+                        >
                             Catalog
                         </Link>
                     </div>
 
-                    <p v-if="popularBooks.length === 0" class="py-8 text-center text-sm text-slate-500">
-                        No books in catalog yet.
-                    </p>
+                    <p v-if="popularBooks.length === 0" class="py-8 text-center text-sm text-slate-500">No books in catalog yet.</p>
                     <div v-else class="divide-y divide-slate-100">
                         <div v-for="(book, index) in popularBooks" :key="book.id" class="flex items-center gap-3 py-3">
                             <div class="relative shrink-0">
                                 <BookCoverThumbnail :src="book.cover_url" :alt="`${book.title} cover`" class="w-12" />
-                                <span class="absolute -left-2 -top-2 z-10 flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground ring-2 ring-card">
+                                <span
+                                    class="absolute -left-2 -top-2 z-10 flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground ring-2 ring-card"
+                                >
                                     {{ String(index + 1).padStart(2, '0') }}
                                 </span>
                             </div>
@@ -242,17 +253,20 @@ const formatDate = (value: string | null) => {
                         <p class="shelf-eyebrow">COMMUNITY</p>
                         <h2 class="mt-1 text-base font-semibold text-[#0F172A]">Recent borrower registrations</h2>
                     </div>
-                    <Link :href="route('admin.borrowers.index')" class="shrink-0 rounded-lg px-3 py-2 text-xs font-semibold text-[#2563EB] hover:bg-blue-50">
+                    <Link
+                        :href="route('admin.borrowers.index')"
+                        class="shrink-0 rounded-lg px-3 py-2 text-xs font-semibold text-[#2563EB] hover:bg-blue-50"
+                    >
                         View borrowers
                     </Link>
                 </div>
 
-                <p v-if="recentBorrowers.length === 0" class="py-6 text-center text-sm text-slate-500">
-                    No borrowers registered yet.
-                </p>
+                <p v-if="recentBorrowers.length === 0" class="py-6 text-center text-sm text-slate-500">No borrowers registered yet.</p>
                 <div v-else class="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
                     <div v-for="borrower in recentBorrowers" :key="borrower.id" class="flex min-w-0 items-center gap-3 rounded-xl bg-slate-50 p-3">
-                        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-50 text-sm font-semibold text-[#2563EB]">
+                        <span
+                            class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-50 text-sm font-semibold text-[#2563EB]"
+                        >
                             {{ borrower.name.charAt(0).toUpperCase() }}
                         </span>
                         <div class="min-w-0 flex-1">

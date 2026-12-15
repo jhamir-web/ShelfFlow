@@ -8,6 +8,7 @@ use App\Models\BookCharge;
 use App\Models\Borrowing;
 use App\Models\Fine;
 use App\Models\LibrarySetting;
+use App\Services\BorrowingLifecycleBroadcaster;
 use App\Services\NotificationService;
 use App\Services\WorkingDayCalculator;
 use Illuminate\Http\RedirectResponse;
@@ -56,8 +57,13 @@ class ReturnController extends Controller
         ]);
     }
 
-    public function confirm(Request $request, Borrowing $borrowing, WorkingDayCalculator $calculator, NotificationService $notifications): RedirectResponse
-    {
+    public function confirm(
+        Request $request,
+        Borrowing $borrowing,
+        WorkingDayCalculator $calculator,
+        NotificationService $notifications,
+        BorrowingLifecycleBroadcaster $realtime,
+    ): RedirectResponse {
         $validated = $request->validate([
             'condition' => ['nullable', Rule::in([Borrowing::CONDITION_GOOD, Borrowing::CONDITION_DAMAGED, Borrowing::CONDITION_LOST])],
             'penalty_amount' => ['nullable', 'numeric', 'min:0'],
@@ -88,7 +94,7 @@ class ReturnController extends Controller
 
         $admin = $request->user();
 
-        DB::transaction(function () use ($borrowing, $admin, $calculator, $notifications, $condition, $validated) {
+        $processed = DB::transaction(function () use ($borrowing, $admin, $calculator, $notifications, $condition, $validated) {
             $lockedBorrowing = Borrowing::query()
                 ->whereKey($borrowing->id)
                 ->lockForUpdate()
@@ -174,7 +180,28 @@ class ReturnController extends Controller
                     "charge:{$charge->id}"
                 );
             }
+
+            return [
+                'borrowing_id' => $lockedBorrowing->id,
+                'borrower_id' => $lockedBorrowing->user_id,
+                'borrower_name' => $lockedBorrowing->borrower_name,
+                'book_id' => $lockedBook->id,
+                'book_title' => $lockedBook->title,
+                'available_copies' => $lockedBook->available_copies,
+            ];
         });
+
+        $realtime->broadcast(
+            activity: 'return_processed',
+            borrowingId: $processed['borrowing_id'],
+            borrowerId: $processed['borrower_id'],
+            bookId: $processed['book_id'],
+            bookTitle: $processed['book_title'],
+            status: Borrowing::STATUS_RETURNED,
+            returnStatus: Borrowing::RETURN_CONFIRMED,
+            availableCopies: $processed['available_copies'],
+            borrowerName: $processed['borrower_name'],
+        );
 
         return back()->with('success', 'Book return confirmed successfully.');
     }

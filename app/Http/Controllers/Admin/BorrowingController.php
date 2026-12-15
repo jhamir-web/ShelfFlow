@@ -7,6 +7,7 @@ use App\Models\Book;
 use App\Models\Borrowing;
 use App\Models\LibrarySetting;
 use App\Models\User;
+use App\Services\BorrowingLifecycleBroadcaster;
 use App\Services\NotificationService;
 use App\Services\WorkingDayCalculator;
 use Illuminate\Http\RedirectResponse;
@@ -40,9 +41,9 @@ class BorrowingController extends Controller
                     })->orWhere('borrower_name', 'like', "%{$search}%")
                         ->orWhere('borrower_email', 'like', "%{$search}%")
                         ->orWhereHas('book', function ($bq) use ($search) {
-                        $bq->where('title', 'like', "%{$search}%")
-                            ->orWhere('isbn', 'like', "%{$search}%");
-                    });
+                            $bq->where('title', 'like', "%{$search}%")
+                                ->orWhere('isbn', 'like', "%{$search}%");
+                        });
                 });
             })
             ->latest('requested_at')
@@ -58,11 +59,16 @@ class BorrowingController extends Controller
         ]);
     }
 
-    public function approve(Request $request, Borrowing $borrowing, WorkingDayCalculator $calculator, NotificationService $notifications): RedirectResponse
-    {
+    public function approve(
+        Request $request,
+        Borrowing $borrowing,
+        WorkingDayCalculator $calculator,
+        NotificationService $notifications,
+        BorrowingLifecycleBroadcaster $realtime,
+    ): RedirectResponse {
         $admin = $request->user();
 
-        DB::transaction(function () use ($borrowing, $admin, $calculator, $notifications) {
+        $approved = DB::transaction(function () use ($borrowing, $admin, $calculator, $notifications) {
             $borrower = User::query()
                 ->whereKey($borrowing->user_id)
                 ->lockForUpdate()
@@ -129,14 +135,39 @@ class BorrowingController extends Controller
                 'Borrowing Request Approved & Issued',
                 "Your request for \"{$lockedBook->title}\" has been approved and issued. Due date: {$dueFormatted}."
             );
+
+            return [
+                'borrowing_id' => $lockedBorrowing->id,
+                'borrower_id' => $borrower->id,
+                'borrower_name' => $borrower->name,
+                'book_id' => $lockedBook->id,
+                'book_title' => $lockedBook->title,
+                'available_copies' => $lockedBook->available_copies,
+            ];
         });
+
+        $realtime->broadcast(
+            activity: 'approved',
+            borrowingId: $approved['borrowing_id'],
+            borrowerId: $approved['borrower_id'],
+            bookId: $approved['book_id'],
+            bookTitle: $approved['book_title'],
+            status: Borrowing::STATUS_APPROVED,
+            returnStatus: Borrowing::RETURN_NONE,
+            availableCopies: $approved['available_copies'],
+            borrowerName: $approved['borrower_name'],
+        );
 
         return back()->with('success', 'Borrowing request approved and book issued.');
     }
 
-    public function reject(Request $request, Borrowing $borrowing, NotificationService $notifications): RedirectResponse
-    {
-        DB::transaction(function () use ($borrowing, $request, $notifications) {
+    public function reject(
+        Request $request,
+        Borrowing $borrowing,
+        NotificationService $notifications,
+        BorrowingLifecycleBroadcaster $realtime,
+    ): RedirectResponse {
+        $rejected = DB::transaction(function () use ($borrowing, $request, $notifications) {
             User::query()->whereKey($borrowing->user_id)->lockForUpdate()->firstOrFail();
 
             $lockedBorrowing = Borrowing::query()
@@ -155,6 +186,7 @@ class BorrowingController extends Controller
                 'approved_by' => $request->user()->id,
             ]);
 
+            $lockedBorrowing->loadMissing('book:id,title,available_copies');
             $bookTitle = $lockedBorrowing->book?->title ?? 'requested book';
             $notifications->notify(
                 $lockedBorrowing->user_id,
@@ -162,7 +194,28 @@ class BorrowingController extends Controller
                 'Borrowing Request Rejected',
                 "Your request to borrow \"{$bookTitle}\" was rejected."
             );
+
+            return [
+                'borrowing_id' => $lockedBorrowing->id,
+                'borrower_id' => $lockedBorrowing->user_id,
+                'borrower_name' => $lockedBorrowing->borrower_name,
+                'book_id' => $lockedBorrowing->book_id,
+                'book_title' => $bookTitle,
+                'available_copies' => $lockedBorrowing->book?->available_copies ?? 0,
+            ];
         });
+
+        $realtime->broadcast(
+            activity: 'rejected',
+            borrowingId: $rejected['borrowing_id'],
+            borrowerId: $rejected['borrower_id'],
+            bookId: $rejected['book_id'],
+            bookTitle: $rejected['book_title'],
+            status: Borrowing::STATUS_REJECTED,
+            returnStatus: Borrowing::RETURN_NONE,
+            availableCopies: $rejected['available_copies'],
+            borrowerName: $rejected['borrower_name'],
+        );
 
         return back()->with('success', 'Borrowing request rejected.');
     }

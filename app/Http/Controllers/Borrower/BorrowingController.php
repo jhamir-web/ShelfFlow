@@ -8,6 +8,7 @@ use App\Models\Borrowing;
 use App\Models\LibrarySetting;
 use App\Models\Notification;
 use App\Models\User;
+use App\Services\BorrowingLifecycleBroadcaster;
 use App\Services\NotificationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -44,13 +45,16 @@ class BorrowingController extends Controller
         ]);
     }
 
-    public function store(Request $request, NotificationService $notifications): RedirectResponse
-    {
+    public function store(
+        Request $request,
+        NotificationService $notifications,
+        BorrowingLifecycleBroadcaster $realtime,
+    ): RedirectResponse {
         $validated = $request->validate([
             'book_id' => ['required', 'integer', 'exists:books,id'],
         ]);
 
-        DB::transaction(function () use ($request, $notifications, $validated) {
+        $borrowing = DB::transaction(function () use ($request, $notifications, $validated) {
             $user = User::query()
                 ->whereKey($request->user()->id)
                 ->lockForUpdate()
@@ -113,13 +117,30 @@ class BorrowingController extends Controller
                 "{$user->name} requested to borrow \"{$book->title}\".",
                 "borrowing-request:{$borrowing->id}"
             );
+
+            return $borrowing;
         });
+
+        $realtime->broadcast(
+            activity: 'requested',
+            borrowingId: $borrowing->id,
+            borrowerId: $borrowing->user_id,
+            bookId: $borrowing->book_id,
+            bookTitle: $borrowing->book->title,
+            status: Borrowing::STATUS_PENDING,
+            returnStatus: Borrowing::RETURN_NONE,
+            availableCopies: $borrowing->book->available_copies,
+            borrowerName: $borrowing->borrower_name,
+        );
 
         return back()->with('success', 'Borrowing request submitted successfully.');
     }
 
-    public function destroy(Request $request, Borrowing $borrowing): RedirectResponse
-    {
+    public function destroy(
+        Request $request,
+        Borrowing $borrowing,
+        BorrowingLifecycleBroadcaster $realtime,
+    ): RedirectResponse {
         if ($borrowing->user_id !== $request->user()->id) {
             abort(403, 'Unauthorized action.');
         }
@@ -130,13 +151,53 @@ class BorrowingController extends Controller
             ]);
         }
 
-        $borrowing->delete();
+        $cancelled = DB::transaction(function () use ($borrowing) {
+            $lockedBorrowing = Borrowing::query()
+                ->whereKey($borrowing->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($lockedBorrowing->status !== Borrowing::STATUS_PENDING) {
+                throw ValidationException::withMessages([
+                    'borrow' => 'Only pending borrowing requests can be cancelled.',
+                ]);
+            }
+
+            $lockedBorrowing->loadMissing('book:id,title,available_copies');
+            $data = [
+                'borrowing_id' => $lockedBorrowing->id,
+                'borrower_id' => $lockedBorrowing->user_id,
+                'borrower_name' => $lockedBorrowing->borrower_name,
+                'book_id' => $lockedBorrowing->book_id,
+                'book_title' => $lockedBorrowing->book->title,
+                'available_copies' => $lockedBorrowing->book->available_copies,
+            ];
+            $lockedBorrowing->delete();
+
+            return $data;
+        });
+
+        $realtime->broadcast(
+            activity: 'cancelled',
+            borrowingId: $cancelled['borrowing_id'],
+            borrowerId: $cancelled['borrower_id'],
+            bookId: $cancelled['book_id'],
+            bookTitle: $cancelled['book_title'],
+            status: 'cancelled',
+            returnStatus: Borrowing::RETURN_NONE,
+            availableCopies: $cancelled['available_copies'],
+            borrowerName: $cancelled['borrower_name'],
+        );
 
         return back()->with('success', 'Borrowing request cancelled.');
     }
 
-    public function requestReturn(Request $request, Borrowing $borrowing, NotificationService $notifications): RedirectResponse
-    {
+    public function requestReturn(
+        Request $request,
+        Borrowing $borrowing,
+        NotificationService $notifications,
+        BorrowingLifecycleBroadcaster $realtime,
+    ): RedirectResponse {
         if ($borrowing->user_id !== $request->user()->id) {
             abort(403, 'Unauthorized action.');
         }
@@ -153,17 +214,61 @@ class BorrowingController extends Controller
             ]);
         }
 
-        $borrowing->update([
-            'return_status' => Borrowing::RETURN_REQUESTED,
-            'return_requested_at' => now(),
-        ]);
+        $return = DB::transaction(function () use ($borrowing, $request, $notifications) {
+            $lockedBorrowing = Borrowing::query()
+                ->whereKey($borrowing->id)
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        $borrowing->loadMissing('book:id,title');
-        $notifications->notifyAdmins(
-            Notification::TYPE_ADMIN_RETURN_REQUEST,
-            'Return request received',
-            "{$request->user()->name} requested to return \"{$borrowing->book->title}\".",
-            "return-request:{$borrowing->id}"
+            if ($lockedBorrowing->user_id !== $request->user()->id) {
+                abort(403, 'Unauthorized action.');
+            }
+
+            if ($lockedBorrowing->status !== Borrowing::STATUS_APPROVED) {
+                throw ValidationException::withMessages([
+                    'borrow' => 'Only approved borrowings can be requested for return.',
+                ]);
+            }
+
+            if ($lockedBorrowing->return_status !== Borrowing::RETURN_NONE) {
+                throw ValidationException::withMessages([
+                    'borrow' => 'A return request has already been submitted for this borrowing.',
+                ]);
+            }
+
+            $lockedBorrowing->update([
+                'return_status' => Borrowing::RETURN_REQUESTED,
+                'return_requested_at' => now(),
+            ]);
+
+            $lockedBorrowing->loadMissing('book:id,title,available_copies');
+            $notifications->notifyAdmins(
+                Notification::TYPE_ADMIN_RETURN_REQUEST,
+                'Return request received',
+                "{$request->user()->name} requested to return \"{$lockedBorrowing->book->title}\".",
+                "return-request:{$lockedBorrowing->id}"
+            );
+
+            return [
+                'borrowing_id' => $lockedBorrowing->id,
+                'borrower_id' => $lockedBorrowing->user_id,
+                'borrower_name' => $lockedBorrowing->borrower_name,
+                'book_id' => $lockedBorrowing->book_id,
+                'book_title' => $lockedBorrowing->book->title,
+                'available_copies' => $lockedBorrowing->book->available_copies,
+            ];
+        });
+
+        $realtime->broadcast(
+            activity: 'return_requested',
+            borrowingId: $return['borrowing_id'],
+            borrowerId: $return['borrower_id'],
+            bookId: $return['book_id'],
+            bookTitle: $return['book_title'],
+            status: Borrowing::STATUS_APPROVED,
+            returnStatus: Borrowing::RETURN_REQUESTED,
+            availableCopies: $return['available_copies'],
+            borrowerName: $return['borrower_name'],
         );
 
         return back()->with('success', 'Return request submitted. Please bring the book to the library for confirmation.');

@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { useBorrowingRealtime } from '@/composables/useBorrowingRealtime';
+import { useDebouncedInertiaSearch } from '@/composables/useDebouncedInertiaSearch';
 import ShelfFlowLayout from '@/layouts/ShelfFlowLayout.vue';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { Check, ClipboardList, LoaderCircle, Search, X } from 'lucide-vue-next';
 import { ref, watch } from 'vue';
-import { useDebouncedInertiaSearch } from '@/composables/useDebouncedInertiaSearch';
 
 interface Borrowing {
     id: number;
@@ -53,15 +54,14 @@ interface Props {
 
 const props = defineProps<Props>();
 
-const breadcrumbs: BreadcrumbItem[] = [
-    { title: 'Admin', href: route('admin.dashboard') },
-    { title: 'Borrow Requests' },
-];
+const breadcrumbs: BreadcrumbItem[] = [{ title: 'Admin', href: route('admin.dashboard') }, { title: 'Borrow Requests' }];
 
 const search = ref(props.filters.search ?? '');
 const status = ref(props.filters.status ?? '');
 const { isLoading: isSearching, hasError: searchFailed, visit: scheduleSearch } = useDebouncedInertiaSearch();
 const actionForm = useForm({});
+
+useBorrowingRealtime(['borrowings']);
 
 const applyFilters = (delay = 0) => {
     scheduleSearch(
@@ -149,14 +149,10 @@ const formatDate = (value: string | null) => {
                         <option value="rejected">Rejected</option>
                         <option value="returned">Returned</option>
                     </select>
-                    <Button type="submit" variant="outline" class="h-10 rounded-lg border-slate-300 text-slate-700">
-                        Filter
-                    </Button>
+                    <Button type="submit" variant="outline" class="h-10 rounded-lg border-slate-300 text-slate-700"> Filter </Button>
                 </form>
             </div>
-            <p v-if="searchFailed" role="alert" class="text-sm text-red-600">
-                Could not load borrowing requests. Please try again.
-            </p>
+            <p v-if="searchFailed" role="alert" class="text-sm text-red-600">Could not load borrowing requests. Please try again.</p>
 
             <div class="shelf-table-shell">
                 <div v-if="borrowings.data.length === 0" class="flex flex-col items-center justify-center px-6 py-16 text-center">
@@ -185,12 +181,12 @@ const formatDate = (value: string | null) => {
                                 </td>
                                 <td class="px-6 py-4">
                                     <p class="font-medium text-[#0F172A]">{{ item.book.title }}</p>
-                                    <p class="text-xs text-slate-500">
-                                        {{ item.book.available_copies }} / {{ item.book.total_copies }} avail
-                                    </p>
+                                    <p class="text-xs text-slate-500">{{ item.book.available_copies }} / {{ item.book.total_copies }} avail</p>
                                 </td>
                                 <td class="whitespace-nowrap px-6 py-4">
-                                    <span :class="['inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium capitalize', statusBadge(item.status)]">
+                                    <span
+                                        :class="['inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium capitalize', statusBadge(item.status)]"
+                                    >
                                         {{ item.status }}
                                     </span>
                                 </td>
@@ -231,7 +227,10 @@ const formatDate = (value: string | null) => {
                     </table>
                 </div>
 
-                <div v-if="borrowings.links.length > 3" class="flex flex-wrap items-center justify-end gap-1 border-t border-slate-200 bg-slate-50/60 px-6 py-3.5">
+                <div
+                    v-if="borrowings.links.length > 3"
+                    class="flex flex-wrap items-center justify-end gap-1 border-t border-slate-200 bg-slate-50/60 px-6 py-3.5"
+                >
                     <template v-for="link in borrowings.links" :key="link.label">
                         <Link
                             v-if="link.url"

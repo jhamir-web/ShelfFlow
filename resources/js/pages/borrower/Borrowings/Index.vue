@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Button } from '@/components/ui/button';
+import { useBorrowingRealtime } from '@/composables/useBorrowingRealtime';
 import ShelfFlowLayout from '@/layouts/ShelfFlowLayout.vue';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
@@ -49,20 +50,15 @@ interface Props {
 
 const props = defineProps<Props>();
 
-const breadcrumbs: BreadcrumbItem[] = [
-    { title: 'Borrower', href: route('borrower.dashboard') },
-    { title: 'My Borrowings' },
-];
+const breadcrumbs: BreadcrumbItem[] = [{ title: 'Borrower', href: route('borrower.dashboard') }, { title: 'My Borrowings' }];
 
 const statusFilter = ref(props.filters.status ?? '');
 const cancelForm = useForm({});
 
+useBorrowingRealtime(['borrowings']);
+
 const applyFilter = () => {
-    router.get(
-        route('borrower.borrowings.index'),
-        { status: statusFilter.value || undefined },
-        { preserveState: true, replace: true },
-    );
+    router.get(route('borrower.borrowings.index'), { status: statusFilter.value || undefined }, { preserveState: true, replace: true });
 };
 
 const cancelRequest = (borrowing: Borrowing) => {
@@ -152,7 +148,12 @@ const formatDate = (value: string | null) => {
                                 </td>
                                 <td class="whitespace-nowrap px-6 py-4">
                                     <div class="flex flex-col gap-1">
-                                        <span :class="['inline-flex w-fit rounded-full px-2.5 py-0.5 text-xs font-medium capitalize', statusBadge(item.status)]">
+                                        <span
+                                            :class="[
+                                                'inline-flex w-fit rounded-full px-2.5 py-0.5 text-xs font-medium capitalize',
+                                                statusBadge(item.status),
+                                            ]"
+                                        >
                                             {{ item.status }}
                                         </span>
                                         <span v-if="item.return_status === 'requested'" class="text-xs font-medium text-blue-600">
@@ -200,7 +201,10 @@ const formatDate = (value: string | null) => {
                     </table>
                 </div>
 
-                <div v-if="borrowings.links.length > 3" class="flex flex-wrap items-center justify-end gap-1 border-t border-slate-200 bg-slate-50/60 px-6 py-3.5">
+                <div
+                    v-if="borrowings.links.length > 3"
+                    class="flex flex-wrap items-center justify-end gap-1 border-t border-slate-200 bg-slate-50/60 px-6 py-3.5"
+                >
                     <template v-for="link in borrowings.links" :key="link.label">
                         <Link
                             v-if="link.url"

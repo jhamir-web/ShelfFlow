@@ -3,12 +3,13 @@ import BookCoverPreviewModal from '@/components/BookCoverPreviewModal.vue';
 import BookCoverThumbnail from '@/components/BookCoverThumbnail.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { useBorrowingRealtime } from '@/composables/useBorrowingRealtime';
 import { useDebouncedInertiaSearch } from '@/composables/useDebouncedInertiaSearch';
 import ShelfFlowLayout from '@/layouts/ShelfFlowLayout.vue';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { BookOpen, Eye, LoaderCircle, Search, X } from 'lucide-vue-next';
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
 interface CategoryOption {
     id: number;
@@ -54,15 +55,17 @@ interface Props {
         hasUnpaidFines: boolean;
         pendingBookIds: number[];
         approvedBookIds: number[];
+        approvedBorrowings: Array<{
+            book_id: number;
+            borrowing_id: number;
+            return_status: 'none' | 'requested' | 'confirmed';
+        }>;
     };
 }
 
 const props = defineProps<Props>();
 
-const breadcrumbs: BreadcrumbItem[] = [
-    { title: 'Borrower', href: route('borrower.dashboard') },
-    { title: 'Browse Books' },
-];
+const breadcrumbs: BreadcrumbItem[] = [{ title: 'Borrower', href: route('borrower.dashboard') }, { title: 'Browse Books' }];
 
 const search = ref(props.filters.search ?? '');
 const categoryId = ref(props.filters.category_id ?? '');
@@ -86,6 +89,10 @@ const openCoverPreview = (src: string | null, title: string) => {
 const borrowForm = useForm({
     book_id: 0,
 });
+const returnForm = useForm({});
+const actionProcessing = computed(() => borrowForm.processing || returnForm.processing);
+
+useBorrowingRealtime(['books', 'borrowingSummary']);
 
 const applyFilters = (delay = 0) => {
     scheduleSearch(
@@ -126,26 +133,52 @@ const requestBorrow = (book: Book) => {
     });
 };
 
+const requestReturn = (book: Book) => {
+    const borrowingId = approvedBorrowingId(book.id);
+    if (!borrowingId) return;
+
+    returnForm.post(route('borrower.borrowings.return-request', borrowingId), {
+        preserveScroll: true,
+        onSuccess: () => {
+            selectedBook.value = null;
+        },
+    });
+};
+
+const handleBookAction = (book: Book) => {
+    if (isApproved(book.id)) {
+        requestReturn(book);
+    } else {
+        requestBorrow(book);
+    }
+};
+
 const isPending = (bookId: number) => props.borrowingSummary.pendingBookIds.includes(bookId);
 const isApproved = (bookId: number) => props.borrowingSummary.approvedBookIds.includes(bookId);
+const approvedBorrowingId = (bookId: number) =>
+    props.borrowingSummary.approvedBorrowings.find((borrowing) => borrowing.book_id === bookId)?.borrowing_id ?? null;
+const isReturnRequested = (bookId: number) =>
+    props.borrowingSummary.approvedBorrowings.find((borrowing) => borrowing.book_id === bookId)?.return_status === 'requested';
 const cardBorrowLabel = (book: Book) => {
-    if (book.available_copies < 1) return 'Unavailable';
+    if (isApproved(book.id)) return isReturnRequested(book.id) ? 'Return Pending' : 'Return Book';
     if (isPending(book.id)) return 'Pending';
-    if (isApproved(book.id)) return 'Borrowed';
-    return 'Borrow';
+    if (book.available_copies < 1) return 'Unavailable';
+    return 'Borrow Book';
 };
 const detailsBorrowLabel = (book: Book) => {
-    if (book.available_copies < 1) return 'Unavailable';
+    if (isApproved(book.id)) return isReturnRequested(book.id) ? 'Return Pending' : 'Return Book';
     if (isPending(book.id)) return 'Request Pending';
-    if (isApproved(book.id)) return 'Already Borrowed';
-    return 'Request to Borrow';
+    if (book.available_copies < 1) return 'Unavailable';
+    return 'Borrow Book';
 };
-const canRequest = (book: Book) =>
+const canBorrow = (book: Book) =>
     book.available_copies > 0 &&
     !props.borrowingSummary.hasUnpaidFines &&
     props.borrowingSummary.activeApprovedCount < props.borrowingSummary.maxActiveBorrowings &&
     !isPending(book.id) &&
     !isApproved(book.id);
+const canReturn = (book: Book) => isApproved(book.id) && !isReturnRequested(book.id);
+const canPerformAction = (book: Book) => canBorrow(book) || canReturn(book);
 
 watch(
     () => props.books.data,
@@ -212,9 +245,7 @@ onBeforeUnmount(() => {
                             {{ cat.name }}
                         </option>
                     </select>
-                    <Button type="submit" variant="outline" class="h-10 rounded-lg border-slate-300 text-slate-700">
-                        Search
-                    </Button>
+                    <Button type="submit" variant="outline" class="h-10 rounded-lg border-slate-300 text-slate-700"> Search </Button>
                     <Button
                         v-if="filters.search || filters.category_id"
                         type="button"
@@ -233,9 +264,7 @@ onBeforeUnmount(() => {
                     </span>
                 </div>
             </div>
-            <p v-if="searchFailed" role="alert" class="text-sm text-red-600">
-                Could not load books. Please try again.
-            </p>
+            <p v-if="searchFailed" role="alert" class="text-sm text-red-600">Could not load books. Please try again.</p>
 
             <!-- Book Grid -->
             <div v-if="books.data.length === 0" class="shelf-surface flex flex-col items-center justify-center px-6 py-16 text-center">
@@ -291,8 +320,8 @@ onBeforeUnmount(() => {
                             </Button>
                             <Button
                                 type="button"
-                                :disabled="!canRequest(book) || borrowForm.processing"
-                                @click="requestBorrow(book)"
+                                :disabled="!canPerformAction(book) || actionProcessing"
+                                @click="handleBookAction(book)"
                                 class="h-9 flex-1 rounded-lg bg-[#2563EB] text-xs text-white hover:bg-[#1D4ED8] disabled:bg-slate-200 disabled:text-slate-500"
                             >
                                 {{ cardBorrowLabel(book) }}
@@ -323,66 +352,69 @@ onBeforeUnmount(() => {
 
         <!-- Book Details Modal -->
         <Transition name="shelf-modal">
-            <div v-if="selectedBook" class="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-900/60 p-4 backdrop-blur-xs">
-            <div class="shelf-modal-panel max-h-[calc(100dvh-2rem)] w-full max-w-lg overflow-y-auto rounded-xl border border-slate-200 bg-white p-4 shadow-xl sm:p-6">
-                <div class="flex items-start justify-between gap-4">
-                    <div class="flex min-w-0 items-start gap-3 sm:gap-4">
-                        <button
-                            v-if="selectedBook.cover_url"
-                            type="button"
-                            @click="openCoverPreview(selectedBook.cover_url, selectedBook.title)"
-                            :aria-label="`Preview cover for ${selectedBook.title}`"
-                            class="flex h-24 w-16 shrink-0 cursor-zoom-in items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-slate-100 transition-transform hover:scale-105 focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
-                        >
-                            <BookCoverThumbnail :src="selectedBook.cover_url" :alt="`${selectedBook.title} cover`" class="h-24 w-16" />
+            <div v-if="selectedBook" class="backdrop-blur-xs fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-900/60 p-4">
+                <div
+                    class="shelf-modal-panel max-h-[calc(100dvh-2rem)] w-full max-w-lg overflow-y-auto rounded-xl border border-slate-200 bg-white p-4 shadow-xl sm:p-6"
+                >
+                    <div class="flex items-start justify-between gap-4">
+                        <div class="flex min-w-0 items-start gap-3 sm:gap-4">
+                            <button
+                                v-if="selectedBook.cover_url"
+                                type="button"
+                                @click="openCoverPreview(selectedBook.cover_url, selectedBook.title)"
+                                :aria-label="`Preview cover for ${selectedBook.title}`"
+                                class="flex h-24 w-16 shrink-0 cursor-zoom-in items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-slate-100 transition-transform hover:scale-105 focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
+                            >
+                                <BookCoverThumbnail :src="selectedBook.cover_url" :alt="`${selectedBook.title} cover`" class="h-24 w-16" />
+                            </button>
+                            <div
+                                v-else
+                                class="flex h-24 w-16 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-slate-100"
+                            >
+                                <BookOpen class="h-6 w-6 text-slate-300" />
+                            </div>
+                            <div class="min-w-0">
+                                <span class="inline-flex rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700">
+                                    {{ selectedBook.category?.name ?? 'General' }}
+                                </span>
+                                <h2 class="mt-2 break-words text-lg font-bold text-[#0F172A] sm:text-xl">{{ selectedBook.title }}</h2>
+                                <p class="text-sm text-slate-600">by {{ selectedBook.author }}</p>
+                            </div>
+                        </div>
+                        <button type="button" @click="selectedBook = null" class="rounded-lg p-1 text-slate-400 hover:bg-slate-100">
+                            <X class="h-5 w-5" />
                         </button>
-                        <div v-else class="flex h-24 w-16 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-slate-100">
-                            <BookOpen class="h-6 w-6 text-slate-300" />
-                        </div>
-                        <div class="min-w-0">
-                            <span class="inline-flex rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700">
-                                {{ selectedBook.category?.name ?? 'General' }}
-                            </span>
-                            <h2 class="mt-2 break-words text-lg font-bold text-[#0F172A] sm:text-xl">{{ selectedBook.title }}</h2>
-                            <p class="text-sm text-slate-600">by {{ selectedBook.author }}</p>
-                        </div>
                     </div>
-                    <button type="button" @click="selectedBook = null" class="rounded-lg p-1 text-slate-400 hover:bg-slate-100">
-                        <X class="h-5 w-5" />
-                    </button>
-                </div>
 
-                <div class="mt-4 space-y-2 text-sm text-slate-600">
-                    <p><span class="font-medium text-[#0F172A]">ISBN:</span> {{ selectedBook.isbn }}</p>
-                    <p v-if="selectedBook.publisher"><span class="font-medium text-[#0F172A]">Publisher:</span> {{ selectedBook.publisher }}</p>
-                    <p v-if="selectedBook.publication_year"><span class="font-medium text-[#0F172A]">Year:</span> {{ selectedBook.publication_year }}</p>
-                    <p><span class="font-medium text-[#0F172A]">Availability:</span> {{ selectedBook.available_copies }} of {{ selectedBook.total_copies }} copies available</p>
-                    <p v-if="selectedBook.description" class="pt-2 leading-relaxed">{{ selectedBook.description }}</p>
-                </div>
+                    <div class="mt-4 space-y-2 text-sm text-slate-600">
+                        <p><span class="font-medium text-[#0F172A]">ISBN:</span> {{ selectedBook.isbn }}</p>
+                        <p v-if="selectedBook.publisher"><span class="font-medium text-[#0F172A]">Publisher:</span> {{ selectedBook.publisher }}</p>
+                        <p v-if="selectedBook.publication_year">
+                            <span class="font-medium text-[#0F172A]">Year:</span> {{ selectedBook.publication_year }}
+                        </p>
+                        <p>
+                            <span class="font-medium text-[#0F172A]">Availability:</span> {{ selectedBook.available_copies }} of
+                            {{ selectedBook.total_copies }} copies available
+                        </p>
+                        <p v-if="selectedBook.description" class="pt-2 leading-relaxed">{{ selectedBook.description }}</p>
+                    </div>
 
-                <div class="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-                    <Button type="button" variant="outline" @click="selectedBook = null" class="rounded-lg border-slate-300">
-                        Close
-                    </Button>
-                    <Button
-                        type="button"
-                        :disabled="!canRequest(selectedBook) || borrowForm.processing"
-                        @click="requestBorrow(selectedBook)"
-                        class="rounded-lg bg-[#2563EB] text-white hover:bg-[#1D4ED8]"
-                    >
-                        <LoaderCircle v-if="borrowForm.processing" class="mr-2 h-4 w-4 animate-spin" />
-                        {{ detailsBorrowLabel(selectedBook) }}
-                    </Button>
+                    <div class="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                        <Button type="button" variant="outline" @click="selectedBook = null" class="rounded-lg border-slate-300"> Close </Button>
+                        <Button
+                            type="button"
+                            :disabled="!canPerformAction(selectedBook) || actionProcessing"
+                            @click="handleBookAction(selectedBook)"
+                            class="rounded-lg bg-[#2563EB] text-white hover:bg-[#1D4ED8]"
+                        >
+                            <LoaderCircle v-if="actionProcessing" class="mr-2 h-4 w-4 animate-spin" />
+                            {{ detailsBorrowLabel(selectedBook) }}
+                        </Button>
+                    </div>
                 </div>
-            </div>
             </div>
         </Transition>
 
-        <BookCoverPreviewModal
-            :open="previewModal.open"
-            :src="previewModal.src"
-            :alt="previewModal.alt"
-            @close="previewModal.open = false"
-        />
+        <BookCoverPreviewModal :open="previewModal.open" :src="previewModal.src" :alt="previewModal.alt" @close="previewModal.open = false" />
     </ShelfFlowLayout>
 </template>

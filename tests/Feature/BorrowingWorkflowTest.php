@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Events\BorrowingStatusChanged;
 use App\Models\Book;
 use App\Models\Borrowing;
 use App\Models\Category;
@@ -9,7 +10,11 @@ use App\Models\Fine;
 use App\Models\LibrarySetting;
 use App\Models\User;
 use Carbon\Carbon;
+use Illuminate\Events\Dispatcher;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Event;
+use Mockery;
+use RuntimeException;
 use Tests\TestCase;
 
 class BorrowingWorkflowTest extends TestCase
@@ -308,5 +313,112 @@ class BorrowingWorkflowTest extends TestCase
                 ->where('books.data.1.title', 'Book Without Cover')
                 ->where('books.data.1.cover_url', null)
             );
+    }
+
+    public function test_browse_books_exposes_the_borrowing_id_for_return_actions(): void
+    {
+        $borrower = User::factory()->create();
+        $book = $this->createBook(2);
+
+        $borrowing = Borrowing::create([
+            'user_id' => $borrower->id,
+            'borrower_name' => $borrower->name,
+            'borrower_email' => $borrower->email,
+            'book_id' => $book->id,
+            'status' => Borrowing::STATUS_APPROVED,
+            'requested_at' => now(),
+            'borrowed_at' => now(),
+            'due_date' => now()->addDays(3),
+        ]);
+
+        $this->actingAs($borrower)
+            ->get('/borrower/books')
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->where('borrowingSummary.approvedBorrowings.0.book_id', $book->id)
+                ->where('borrowingSummary.approvedBorrowings.0.borrowing_id', $borrowing->id)
+                ->where('borrowingSummary.approvedBorrowings.0.return_status', Borrowing::RETURN_NONE)
+            );
+    }
+
+    public function test_borrowing_lifecycle_event_is_dispatched_to_private_borrower_and_admin_channels(): void
+    {
+        $event = new BorrowingStatusChanged(
+            activity: 'approved',
+            borrowingId: 12,
+            borrowerId: 34,
+            bookId: 56,
+            bookTitle: 'Test Book',
+            status: Borrowing::STATUS_APPROVED,
+            returnStatus: Borrowing::RETURN_NONE,
+            availableCopies: 1,
+            borrowerName: 'Test Borrower',
+        );
+
+        $channels = $event->broadcastOn();
+
+        $this->assertSame('private-App.Models.User.34', $channels[0]->name);
+        $this->assertSame('private-admin', $channels[1]->name);
+        $this->assertSame('borrowing.lifecycle', $event->broadcastAs());
+        $this->assertSame([
+            'activity' => 'approved',
+            'borrowing_id' => 12,
+            'borrower_id' => 34,
+            'borrower_name' => 'Test Borrower',
+            'book_id' => 56,
+            'book_title' => 'Test Book',
+            'status' => Borrowing::STATUS_APPROVED,
+            'return_status' => Borrowing::RETURN_NONE,
+            'available_copies' => 1,
+        ], $event->broadcastWith());
+    }
+
+    public function test_request_broadcasts_a_borrowing_lifecycle_event(): void
+    {
+        Event::fake([BorrowingStatusChanged::class]);
+
+        $borrower = User::factory()->create();
+        $book = $this->createBook(2);
+
+        $this->actingAs($borrower)
+            ->post('/borrower/borrowings', ['book_id' => $book->id])
+            ->assertRedirect();
+
+        Event::assertDispatched(
+            BorrowingStatusChanged::class,
+            fn (BorrowingStatusChanged $event) => $event->activity === 'requested'
+                && $event->borrowerId === $borrower->id
+                && $event->bookId === $book->id
+                && $event->status === Borrowing::STATUS_PENDING
+        );
+    }
+
+    public function test_broadcast_failure_does_not_fail_the_borrowing_request(): void
+    {
+        $borrower = User::factory()->create();
+        $book = $this->createBook(2);
+
+        $events = Mockery::mock(Dispatcher::class);
+        $events->shouldReceive('dispatch')
+            ->andReturnUsing(function ($event) {
+                if ($event instanceof BorrowingStatusChanged) {
+                    throw new RuntimeException('Reverb unavailable');
+                }
+
+                return null;
+            });
+        app()->instance('events', $events);
+        Event::swap($events);
+
+        $this->actingAs($borrower);
+
+        $this->post('/borrower/borrowings', ['book_id' => $book->id])
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('borrowings', [
+            'user_id' => $borrower->id,
+            'book_id' => $book->id,
+            'status' => Borrowing::STATUS_PENDING,
+        ]);
     }
 }
