@@ -80,6 +80,22 @@ class BorrowingWorkflowTest extends TestCase
             ->assertSessionHasErrors('borrow');
     }
 
+    public function test_borrower_cannot_request_a_book_with_no_available_copies(): void
+    {
+        $borrower = User::factory()->create();
+        $book = $this->createBook(1);
+        $book->update(['available_copies' => 0]);
+
+        $this->actingAs($borrower)
+            ->post('/borrower/borrowings', ['book_id' => $book->id])
+            ->assertSessionHasErrors('borrow');
+
+        $this->assertDatabaseMissing('borrowings', [
+            'user_id' => $borrower->id,
+            'book_id' => $book->id,
+        ]);
+    }
+
     public function test_maximum_three_active_approved_borrowings_is_enforced(): void
     {
         $borrower = User::factory()->create();

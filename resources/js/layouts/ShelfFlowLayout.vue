@@ -125,6 +125,7 @@ const adminNav: NavItem[] = [
     { label: 'Book Charges', icon: Receipt, routeName: 'admin.charges.index' },
     { label: 'Reports', icon: FileBarChart, routeName: 'admin.reports.index' },
     { label: 'System Settings', icon: Settings, routeName: 'admin.settings.edit' },
+    { label: 'My Profile', icon: User, routeName: 'profile.edit' },
 ];
 
 const borrowerNav: NavItem[] = [
@@ -441,8 +442,9 @@ const logout = () => {
                         @click="profileMenuOpen = !profileMenuOpen"
                         class="flex items-center gap-2.5 rounded-xl px-2 py-1.5 text-left transition-colors hover:bg-accent sm:gap-3 sm:px-2.5"
                     >
-                        <div class="flex h-9 w-9 items-center justify-center rounded-full bg-accent text-sm font-semibold text-accent-foreground">
-                            {{ user?.name?.charAt(0)?.toUpperCase() ?? 'U' }}
+                        <div class="flex h-9 w-9 items-center justify-center overflow-hidden rounded-full bg-accent text-sm font-semibold text-accent-foreground">
+                            <img v-if="user?.avatar" :src="user.avatar" :alt="`${user.name} profile picture`" class="h-full w-full object-cover" />
+                            <span v-else>{{ user?.name?.charAt(0)?.toUpperCase() ?? 'U' }}</span>
                         </div>
                         <div class="hidden sm:block">
                             <p class="text-sm font-medium leading-none text-foreground">{{ user?.name }}</p>
@@ -472,7 +474,7 @@ const logout = () => {
                                 class="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-foreground transition-colors hover:bg-accent"
                             >
                                 <Settings class="h-4 w-4 text-muted-foreground" />
-                                {{ isAdmin ? 'Settings' : 'My Profile' }}
+                                My Profile
                             </Link>
                             <button
                                 type="button"

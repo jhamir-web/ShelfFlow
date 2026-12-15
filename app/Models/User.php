@@ -9,6 +9,7 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 
 class User extends Authenticatable
 {
@@ -38,7 +39,10 @@ class User extends Authenticatable
         'password',
         'remember_token',
         'last_activity_at',
+        'profile_photo_path',
     ];
+
+    protected $appends = ['avatar'];
 
     /**
      * Get the attributes that should be cast.
@@ -54,6 +58,17 @@ class User extends Authenticatable
             'must_change_password' => 'boolean',
             'last_activity_at' => 'datetime',
         ];
+    }
+
+    public function getAvatarAttribute(): ?string
+    {
+        $path = $this->profile_photo_path;
+
+        if (! $path || ! Storage::disk('public')->exists($path)) {
+            return null;
+        }
+
+        return Storage::disk('public')->url($path);
     }
 
     public function isAdmin(): bool

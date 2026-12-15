@@ -3,11 +3,12 @@ import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { useDebouncedInertiaSearch } from '@/composables/useDebouncedInertiaSearch';
 import ShelfFlowLayout from '@/layouts/ShelfFlowLayout.vue';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { FolderTree, LoaderCircle, Pencil, Plus, Search, Trash2, X } from 'lucide-vue-next';
-import { ref } from 'vue';
+import { ref, watch } from 'vue';
 
 interface Category {
     id: number;
@@ -43,6 +44,7 @@ const breadcrumbs: BreadcrumbItem[] = [
 ];
 
 const search = ref(props.filters.search ?? '');
+const { isLoading: isSearching, hasError: searchFailed, visit: scheduleSearch } = useDebouncedInertiaSearch();
 const showFormModal = ref(false);
 const editingCategory = ref<Category | null>(null);
 const deletingCategory = ref<Category | null>(null);
@@ -54,13 +56,25 @@ const form = useForm({
 
 const deleteForm = useForm({});
 
-const applySearch = () => {
-    router.get(
-        route('admin.categories.index'),
-        { search: search.value || undefined },
-        { preserveState: true, replace: true },
+const applySearch = (delay = 0) => {
+    scheduleSearch(
+        (callbacks) =>
+            router.get(
+                route('admin.categories.index'),
+                { search: search.value || undefined },
+                {
+                    only: ['categories', 'filters'],
+                    preserveState: true,
+                    preserveScroll: true,
+                    replace: true,
+                    ...callbacks,
+                },
+            ),
+        delay,
     );
 };
+
+watch(search, () => applySearch(300), { flush: 'sync' });
 
 const clearSearch = () => {
     search.value = '';
@@ -135,7 +149,12 @@ const submitDelete = () => {
                             v-model="search"
                             type="text"
                             placeholder="Search categories..."
-                            class="h-10 rounded-lg border-slate-300 pl-9 pr-8 text-sm focus-visible:ring-[#2563EB]"
+                            class="h-10 rounded-lg border-slate-300 pl-9 pr-16 text-sm focus-visible:ring-[#2563EB]"
+                        />
+                        <LoaderCircle
+                            v-if="isSearching"
+                            class="absolute right-8 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-slate-400"
+                            aria-label="Searching categories"
                         />
                         <button
                             v-if="search"
@@ -151,7 +170,6 @@ const submitDelete = () => {
                         Search
                     </Button>
                 </form>
-
                 <Button
                     type="button"
                     @click="openCreateModal"
@@ -161,6 +179,9 @@ const submitDelete = () => {
                     Add Category
                 </Button>
             </div>
+            <p v-if="searchFailed" role="alert" class="text-sm text-red-600">
+                Could not load categories. Please try again.
+            </p>
 
             <!-- Table Card -->
             <div class="shelf-table-shell">

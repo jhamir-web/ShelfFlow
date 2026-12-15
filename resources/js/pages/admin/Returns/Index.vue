@@ -7,7 +7,8 @@ import ShelfFlowLayout from '@/layouts/ShelfFlowLayout.vue';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { CheckCircle2, LoaderCircle, RotateCcw, Search, X } from 'lucide-vue-next';
-import { ref } from 'vue';
+import { ref, watch } from 'vue';
+import { useDebouncedInertiaSearch } from '@/composables/useDebouncedInertiaSearch';
 
 interface ReturnItem {
     id: number;
@@ -60,6 +61,7 @@ const breadcrumbs: BreadcrumbItem[] = [{ title: 'Admin', href: route('admin.dash
 
 const filter = ref(props.filters.filter ?? 'requested');
 const search = ref(props.filters.search ?? '');
+const { isLoading: isSearching, hasError: searchFailed, visit: scheduleSearch } = useDebouncedInertiaSearch();
 const inspectingItem = ref<ReturnItem | null>(null);
 
 const confirmForm = useForm({
@@ -69,16 +71,28 @@ const confirmForm = useForm({
     inspection_notes: '',
 });
 
-const applyFilters = () => {
-    router.get(
-        route('admin.returns.index'),
-        {
-            filter: filter.value || undefined,
-            search: search.value || undefined,
-        },
-        { preserveState: true, replace: true },
+const applyFilters = (delay = 0) => {
+    scheduleSearch(
+        (callbacks) =>
+            router.get(
+                route('admin.returns.index'),
+                {
+                    filter: filter.value || undefined,
+                    search: search.value || undefined,
+                },
+                {
+                    only: ['borrowings', 'filters'],
+                    preserveState: true,
+                    preserveScroll: true,
+                    replace: true,
+                    ...callbacks,
+                },
+            ),
+        delay,
     );
 };
+
+watch(search, () => applyFilters(300), { flush: 'sync' });
 
 const openInspectModal = (item: ReturnItem) => {
     inspectingItem.value = item;
@@ -121,7 +135,12 @@ const formatDate = (value: string | null) => {
                             v-model="search"
                             type="text"
                             placeholder="Search borrower or book..."
-                            class="h-10 rounded-lg border-slate-300 pl-9 text-sm focus-visible:ring-[#2563EB]"
+                            class="h-10 rounded-lg border-slate-300 pl-9 pr-9 text-sm focus-visible:ring-[#2563EB]"
+                        />
+                        <LoaderCircle
+                            v-if="isSearching"
+                            class="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-slate-400"
+                            aria-label="Searching return records"
                         />
                     </div>
                     <select
@@ -137,6 +156,9 @@ const formatDate = (value: string | null) => {
                     <Button type="submit" variant="outline" class="h-10 rounded-lg border-slate-300 text-slate-700"> Filter </Button>
                 </form>
             </div>
+            <p v-if="searchFailed" role="alert" class="text-sm text-red-600">
+                Could not load return records. Please try again.
+            </p>
 
             <div class="shelf-table-shell">
                 <div v-if="borrowings.data.length === 0" class="flex flex-col items-center justify-center px-6 py-16 text-center">

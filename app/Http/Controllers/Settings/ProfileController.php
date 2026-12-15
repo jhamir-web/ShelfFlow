@@ -9,6 +9,7 @@ use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -30,13 +31,41 @@ class ProfileController extends Controller
      */
     public function update(ProfileUpdateRequest $request): RedirectResponse
     {
-        $request->user()->fill($request->validated());
+        $user = $request->user();
+        $user->fill($request->safe()->only(['name', 'email']));
 
-        if ($request->user()->isDirty('email')) {
-            $request->user()->email_verified_at = null;
+        if ($user->isDirty('email')) {
+            $user->email_verified_at = null;
         }
 
-        $request->user()->save();
+        $oldPhotoPath = $user->profile_photo_path;
+        $newPhotoPath = null;
+
+        if ($request->hasFile('avatar')) {
+            $newPhotoPath = $request->file('avatar')->store('profile-photos', 'public');
+
+            if (! $newPhotoPath) {
+                throw new \RuntimeException('The profile photo could not be stored.');
+            }
+
+            $user->profile_photo_path = $newPhotoPath;
+        } elseif ($request->boolean('remove_avatar')) {
+            $user->profile_photo_path = null;
+        }
+
+        try {
+            $user->save();
+        } catch (\Throwable $exception) {
+            if ($newPhotoPath) {
+                Storage::disk('public')->delete($newPhotoPath);
+            }
+
+            throw $exception;
+        }
+
+        if ($oldPhotoPath && $oldPhotoPath !== $user->profile_photo_path) {
+            Storage::disk('public')->delete($oldPhotoPath);
+        }
 
         return to_route('profile.edit')->with('success', 'Profile information updated successfully.');
     }
@@ -46,17 +75,15 @@ class ProfileController extends Controller
      */
     public function destroy(Request $request, BorrowerAccountDeletionService $deletion): RedirectResponse
     {
+        $user = $request->user();
+
+        abort_unless($user->isBorrower(), 403);
+
         $request->validate([
             'password' => ['required', 'current_password'],
         ]);
 
-        $user = $request->user();
-
-        if ($user->isBorrower()) {
-            $deletion->delete($user);
-        } else {
-            $user->delete();
-        }
+        $deletion->delete($user);
 
         Auth::logout();
         $request->session()->invalidate();

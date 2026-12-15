@@ -3,11 +3,12 @@ import BookCoverPreviewModal from '@/components/BookCoverPreviewModal.vue';
 import BookCoverThumbnail from '@/components/BookCoverThumbnail.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { useDebouncedInertiaSearch } from '@/composables/useDebouncedInertiaSearch';
 import ShelfFlowLayout from '@/layouts/ShelfFlowLayout.vue';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { BookOpen, Eye, LoaderCircle, Search, X } from 'lucide-vue-next';
-import { ref } from 'vue';
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
 interface CategoryOption {
     id: number;
@@ -66,6 +67,7 @@ const breadcrumbs: BreadcrumbItem[] = [
 const search = ref(props.filters.search ?? '');
 const categoryId = ref(props.filters.category_id ?? '');
 const selectedBook = ref<Book | null>(null);
+const { isLoading: isSearching, hasError: searchFailed, visit: scheduleSearch } = useDebouncedInertiaSearch();
 const previewModal = ref<{ open: boolean; src: string | null; alt: string }>({
     open: false,
     src: null,
@@ -85,16 +87,28 @@ const borrowForm = useForm({
     book_id: 0,
 });
 
-const applyFilters = () => {
-    router.get(
-        route('borrower.books.index'),
-        {
-            search: search.value || undefined,
-            category_id: categoryId.value || undefined,
-        },
-        { preserveState: true, replace: true },
+const applyFilters = (delay = 0) => {
+    scheduleSearch(
+        (callbacks) =>
+            router.get(
+                route('borrower.books.index'),
+                {
+                    search: search.value || undefined,
+                    category_id: categoryId.value || undefined,
+                },
+                {
+                    only: ['books', 'filters'],
+                    preserveState: true,
+                    preserveScroll: true,
+                    replace: true,
+                    ...callbacks,
+                },
+            ),
+        delay,
     );
 };
+
+watch(search, () => applyFilters(300), { flush: 'sync' });
 
 const clearFilters = () => {
     search.value = '';
@@ -114,12 +128,49 @@ const requestBorrow = (book: Book) => {
 
 const isPending = (bookId: number) => props.borrowingSummary.pendingBookIds.includes(bookId);
 const isApproved = (bookId: number) => props.borrowingSummary.approvedBookIds.includes(bookId);
+const cardBorrowLabel = (book: Book) => {
+    if (book.available_copies < 1) return 'Unavailable';
+    if (isPending(book.id)) return 'Pending';
+    if (isApproved(book.id)) return 'Borrowed';
+    return 'Borrow';
+};
+const detailsBorrowLabel = (book: Book) => {
+    if (book.available_copies < 1) return 'Unavailable';
+    if (isPending(book.id)) return 'Request Pending';
+    if (isApproved(book.id)) return 'Already Borrowed';
+    return 'Request to Borrow';
+};
 const canRequest = (book: Book) =>
     book.available_copies > 0 &&
     !props.borrowingSummary.hasUnpaidFines &&
     props.borrowingSummary.activeApprovedCount < props.borrowingSummary.maxActiveBorrowings &&
     !isPending(book.id) &&
     !isApproved(book.id);
+
+watch(
+    () => props.books.data,
+    (books) => {
+        if (!selectedBook.value) return;
+        selectedBook.value = books.find((book) => book.id === selectedBook.value?.id) ?? selectedBook.value;
+    },
+);
+
+let availabilityRefresh: ReturnType<typeof setInterval> | undefined;
+
+onMounted(() => {
+    availabilityRefresh = setInterval(() => {
+        if (document.visibilityState !== 'visible' || isSearching.value) return;
+        router.reload({
+            only: ['books'],
+            preserveState: true,
+            preserveScroll: true,
+        });
+    }, 15000);
+});
+
+onBeforeUnmount(() => {
+    if (availabilityRefresh) clearInterval(availabilityRefresh);
+});
 </script>
 
 <template>
@@ -143,7 +194,12 @@ const canRequest = (book: Book) =>
                             v-model="search"
                             type="text"
                             placeholder="Search by title, author, or ISBN..."
-                            class="h-10 rounded-lg border-slate-300 pl-9 text-sm focus-visible:ring-[#2563EB]"
+                            class="h-10 rounded-lg border-slate-300 pl-9 pr-9 text-sm focus-visible:ring-[#2563EB]"
+                        />
+                        <LoaderCircle
+                            v-if="isSearching"
+                            class="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-slate-400"
+                            aria-label="Searching books"
                         />
                     </div>
                     <select
@@ -177,6 +233,9 @@ const canRequest = (book: Book) =>
                     </span>
                 </div>
             </div>
+            <p v-if="searchFailed" role="alert" class="text-sm text-red-600">
+                Could not load books. Please try again.
+            </p>
 
             <!-- Book Grid -->
             <div v-if="books.data.length === 0" class="shelf-surface flex flex-col items-center justify-center px-6 py-16 text-center">
@@ -236,7 +295,7 @@ const canRequest = (book: Book) =>
                                 @click="requestBorrow(book)"
                                 class="h-9 flex-1 rounded-lg bg-[#2563EB] text-xs text-white hover:bg-[#1D4ED8] disabled:bg-slate-200 disabled:text-slate-500"
                             >
-                                {{ isPending(book.id) ? 'Pending' : isApproved(book.id) ? 'Borrowed' : 'Borrow' }}
+                                {{ cardBorrowLabel(book) }}
                             </Button>
                         </div>
                     </div>
@@ -312,7 +371,7 @@ const canRequest = (book: Book) =>
                         class="rounded-lg bg-[#2563EB] text-white hover:bg-[#1D4ED8]"
                     >
                         <LoaderCircle v-if="borrowForm.processing" class="mr-2 h-4 w-4 animate-spin" />
-                        {{ isPending(selectedBook.id) ? 'Request Pending' : isApproved(selectedBook.id) ? 'Already Borrowed' : 'Request to Borrow' }}
+                        {{ detailsBorrowLabel(selectedBook) }}
                     </Button>
                 </div>
             </div>

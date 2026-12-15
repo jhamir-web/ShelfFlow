@@ -11,6 +11,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rules;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -36,7 +37,18 @@ class RegisteredUserController extends Controller
             'name' => 'required|string|max:255',
             'email' => 'required|string|lowercase|email|max:255|unique:'.User::class,
             'password' => ['required', 'confirmed', Rules\Password::defaults()],
+            'avatar' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
         ]);
+
+        $profilePhotoPath = null;
+
+        if ($request->hasFile('avatar')) {
+            $profilePhotoPath = $request->file('avatar')->store('profile-photos', 'public');
+
+            if (! $profilePhotoPath) {
+                throw new \RuntimeException('The profile photo could not be stored.');
+            }
+        }
 
         $user = new User([
             'name' => $request->name,
@@ -44,7 +56,17 @@ class RegisteredUserController extends Controller
             'password' => Hash::make($request->password),
         ]);
         $user->role = User::ROLE_BORROWER;
-        $user->save();
+        $user->profile_photo_path = $profilePhotoPath;
+
+        try {
+            $user->save();
+        } catch (\Throwable $exception) {
+            if ($profilePhotoPath) {
+                Storage::disk('public')->delete($profilePhotoPath);
+            }
+
+            throw $exception;
+        }
 
         $notifications->notifyAdmins(
             Notification::TYPE_ADMIN_REGISTRATION,

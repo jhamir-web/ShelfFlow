@@ -4,8 +4,9 @@ import { Input } from '@/components/ui/input';
 import ShelfFlowLayout from '@/layouts/ShelfFlowLayout.vue';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
-import { Check, ClipboardList, Search, X } from 'lucide-vue-next';
-import { ref } from 'vue';
+import { Check, ClipboardList, LoaderCircle, Search, X } from 'lucide-vue-next';
+import { ref, watch } from 'vue';
+import { useDebouncedInertiaSearch } from '@/composables/useDebouncedInertiaSearch';
 
 interface Borrowing {
     id: number;
@@ -59,18 +60,31 @@ const breadcrumbs: BreadcrumbItem[] = [
 
 const search = ref(props.filters.search ?? '');
 const status = ref(props.filters.status ?? '');
+const { isLoading: isSearching, hasError: searchFailed, visit: scheduleSearch } = useDebouncedInertiaSearch();
 const actionForm = useForm({});
 
-const applyFilters = () => {
-    router.get(
-        route('admin.borrowings.index'),
-        {
-            search: search.value || undefined,
-            status: status.value || undefined,
-        },
-        { preserveState: true, replace: true },
+const applyFilters = (delay = 0) => {
+    scheduleSearch(
+        (callbacks) =>
+            router.get(
+                route('admin.borrowings.index'),
+                {
+                    search: search.value || undefined,
+                    status: status.value || undefined,
+                },
+                {
+                    only: ['borrowings', 'filters'],
+                    preserveState: true,
+                    preserveScroll: true,
+                    replace: true,
+                    ...callbacks,
+                },
+            ),
+        delay,
     );
 };
+
+watch(search, () => applyFilters(300), { flush: 'sync' });
 
 const approveRequest = (id: number) => {
     actionForm.post(route('admin.borrowings.approve', id), { preserveScroll: true });
@@ -116,7 +130,12 @@ const formatDate = (value: string | null) => {
                             v-model="search"
                             type="text"
                             placeholder="Search borrower or book..."
-                            class="h-10 rounded-lg border-slate-300 pl-9 text-sm focus-visible:ring-[#2563EB]"
+                            class="h-10 rounded-lg border-slate-300 pl-9 pr-9 text-sm focus-visible:ring-[#2563EB]"
+                        />
+                        <LoaderCircle
+                            v-if="isSearching"
+                            class="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-slate-400"
+                            aria-label="Searching borrowing requests"
                         />
                     </div>
                     <select
@@ -135,6 +154,9 @@ const formatDate = (value: string | null) => {
                     </Button>
                 </form>
             </div>
+            <p v-if="searchFailed" role="alert" class="text-sm text-red-600">
+                Could not load borrowing requests. Please try again.
+            </p>
 
             <div class="shelf-table-shell">
                 <div v-if="borrowings.data.length === 0" class="flex flex-col items-center justify-center px-6 py-16 text-center">

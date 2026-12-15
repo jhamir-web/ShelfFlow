@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useForm } from '@inertiajs/vue3';
-import { ref } from 'vue';
+import { ref, watch } from 'vue';
 
 // Components
 import HeadingSmall from '@/components/HeadingSmall.vue';
@@ -20,6 +20,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
 const passwordInput = ref<HTMLInputElement | null>(null);
+const isDeleteDialogOpen = ref(false);
 
 const form = useForm({
     password: '',
@@ -40,6 +41,11 @@ const closeModal = () => {
     form.clearErrors();
     form.reset();
 };
+
+watch(isDeleteDialogOpen, () => {
+    form.clearErrors();
+    form.reset();
+});
 </script>
 
 <template>
@@ -50,12 +56,12 @@ const closeModal = () => {
                 <p class="font-medium">Warning</p>
                 <p class="text-sm">Account deletion is permanent. Your borrowing and financial history will be retained.</p>
             </div>
-            <Dialog>
+            <Dialog v-model:open="isDeleteDialogOpen">
                 <DialogTrigger as-child>
                     <Button variant="destructive">Delete account</Button>
                 </DialogTrigger>
                 <DialogContent>
-                    <form class="space-y-6" @submit="deleteUser">
+                    <form class="space-y-6" autocomplete="off" @submit="deleteUser">
                         <DialogHeader class="space-y-3">
                             <DialogTitle>Are you sure you want to delete your account?</DialogTitle>
                             <DialogDescription>
@@ -66,7 +72,15 @@ const closeModal = () => {
 
                         <div class="grid gap-2">
                             <Label for="password" class="sr-only">Password</Label>
-                            <Input id="password" type="password" name="password" ref="passwordInput" v-model="form.password" placeholder="Password" />
+                            <Input
+                                id="password"
+                                ref="passwordInput"
+                                v-model="form.password"
+                                type="password"
+                                name="password"
+                                autocomplete="new-password"
+                                placeholder="Password"
+                            />
                             <InputError :message="form.errors.password" />
                         </div>
 

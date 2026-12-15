@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { useDebouncedInertiaSearch } from '@/composables/useDebouncedInertiaSearch';
 import ShelfFlowLayout from '@/layouts/ShelfFlowLayout.vue';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
-import { Check, Receipt, Search } from 'lucide-vue-next';
-import { ref } from 'vue';
+import { Check, LoaderCircle, Receipt, Search } from 'lucide-vue-next';
+import { ref, watch } from 'vue';
 
 interface FineItem {
     id: number;
@@ -64,18 +65,31 @@ const breadcrumbs: BreadcrumbItem[] = [
 
 const status = ref(props.filters.status ?? '');
 const search = ref(props.filters.search ?? '');
+const { isLoading: isSearching, hasError: searchFailed, visit: scheduleSearch } = useDebouncedInertiaSearch();
 const payForm = useForm({});
 
-const applyFilters = () => {
-    router.get(
-        route('admin.fines.index'),
-        {
-            status: status.value || undefined,
-            search: search.value || undefined,
-        },
-        { preserveState: true, replace: true },
+const applyFilters = (delay = 0) => {
+    scheduleSearch(
+        (callbacks) =>
+            router.get(
+                route('admin.fines.index'),
+                {
+                    status: status.value || undefined,
+                    search: search.value || undefined,
+                },
+                {
+                    only: ['fines', 'filters'],
+                    preserveState: true,
+                    preserveScroll: true,
+                    replace: true,
+                    ...callbacks,
+                },
+            ),
+        delay,
     );
 };
+
+watch(search, () => applyFilters(300), { flush: 'sync' });
 
 const markPaid = (id: number) => {
     payForm.post(route('admin.fines.pay', id), { preserveScroll: true });
@@ -115,7 +129,12 @@ const formatDate = (value: string | null) => {
                             v-model="search"
                             type="text"
                             placeholder="Search borrower or book..."
-                            class="h-10 rounded-lg border-slate-300 pl-9 text-sm focus-visible:ring-[#2563EB]"
+                            class="h-10 rounded-lg border-slate-300 pl-9 pr-9 text-sm focus-visible:ring-[#2563EB]"
+                        />
+                        <LoaderCircle
+                            v-if="isSearching"
+                            class="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-slate-400"
+                            aria-label="Searching fines"
                         />
                     </div>
                     <select
@@ -132,6 +151,9 @@ const formatDate = (value: string | null) => {
                     </Button>
                 </form>
             </div>
+            <p v-if="searchFailed" role="alert" class="text-sm text-red-600">
+                Could not load fines. Please try again.
+            </p>
 
             <div class="shelf-table-shell">
                 <div v-if="fines.data.length === 0" class="flex flex-col items-center justify-center px-6 py-16 text-center">

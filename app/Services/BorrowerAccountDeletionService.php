@@ -6,12 +6,15 @@ use App\Models\Borrowing;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
 class BorrowerAccountDeletionService
 {
     public function delete(User $borrower): void
     {
+        $profilePhotoPath = $borrower->profile_photo_path;
+
         DB::transaction(function () use ($borrower) {
             $lockedBorrower = User::query()
                 ->whereKey($borrower->id)
@@ -67,5 +70,9 @@ class BorrowerAccountDeletionService
 
             $lockedBorrower->delete();
         });
+
+        if ($profilePhotoPath) {
+            Storage::disk('public')->delete($profilePhotoPath);
+        }
     }
 }

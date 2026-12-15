@@ -5,11 +5,12 @@ import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { useDebouncedInertiaSearch } from '@/composables/useDebouncedInertiaSearch';
 import ShelfFlowLayout from '@/layouts/ShelfFlowLayout.vue';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { BookMarked, BookOpen, ImagePlus, LayoutGrid, List, LoaderCircle, Pencil, Plus, Search, Trash2, X } from 'lucide-vue-next';
-import { ref } from 'vue';
+import { ref, watch } from 'vue';
 
 interface CategoryOption {
     id: number;
@@ -67,6 +68,7 @@ const breadcrumbs: BreadcrumbItem[] = [{ title: 'Admin', href: route('admin.dash
 const search = ref(props.filters.search ?? '');
 const categoryId = ref(props.filters.category_id ?? '');
 const availability = ref(props.filters.availability ?? '');
+const { isLoading: isSearching, hasError: searchFailed, visit: scheduleSearch } = useDebouncedInertiaSearch();
 const viewMode = ref<'grid' | 'list'>('grid');
 
 const showFormModal = ref(false);
@@ -106,17 +108,29 @@ const form = useForm({
 
 const deleteForm = useForm({});
 
-const applyFilters = () => {
-    router.get(
-        route('admin.books.index'),
-        {
-            search: search.value || undefined,
-            category_id: categoryId.value || undefined,
-            availability: availability.value || undefined,
-        },
-        { preserveState: true, replace: true },
+const applyFilters = (delay = 0) => {
+    scheduleSearch(
+        (callbacks) =>
+            router.get(
+                route('admin.books.index'),
+                {
+                    search: search.value || undefined,
+                    category_id: categoryId.value || undefined,
+                    availability: availability.value || undefined,
+                },
+                {
+                    only: ['books', 'filters'],
+                    preserveState: true,
+                    preserveScroll: true,
+                    replace: true,
+                    ...callbacks,
+                },
+            ),
+        delay,
     );
 };
+
+watch(search, () => applyFilters(300), { flush: 'sync' });
 
 const clearFilters = () => {
     search.value = '';
@@ -280,7 +294,12 @@ const submitDelete = () => {
                                 type="search"
                                 aria-label="Search book title, author, or ISBN"
                                 placeholder="Search books by title, author, or ISBN..."
-                                class="h-11 rounded-lg border-slate-300 pl-9 text-sm focus-visible:ring-[#2563EB]"
+                                class="h-11 rounded-lg border-slate-300 pl-9 pr-9 text-sm focus-visible:ring-[#2563EB]"
+                            />
+                            <LoaderCircle
+                                v-if="isSearching"
+                                class="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-slate-400"
+                                aria-label="Searching books"
                             />
                         </div>
 
@@ -321,7 +340,6 @@ const submitDelete = () => {
                             </Button>
                         </div>
                     </form>
-
                     <div class="flex flex-col gap-2 sm:flex-row sm:items-center xl:shrink-0">
                         <div
                             role="group"
@@ -364,6 +382,9 @@ const submitDelete = () => {
                     </div>
                 </div>
             </div>
+            <p v-if="searchFailed" role="alert" class="text-sm text-red-600">
+                Could not load books. Please try again.
+            </p>
 
             <div v-if="books.data.length === 0" class="shelf-surface flex flex-col items-center justify-center px-6 py-16 text-center">
                 <div class="flex h-12 w-12 items-center justify-center rounded-full bg-slate-100 text-slate-400">

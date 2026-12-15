@@ -9,6 +9,8 @@ use App\Models\Category;
 use App\Models\Fine;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class ProfileUpdateTest extends TestCase
@@ -48,6 +50,102 @@ class ProfileUpdateTest extends TestCase
         $this->assertNull($user->email_verified_at);
     }
 
+    public function test_admin_can_upload_a_profile_photo_and_update_profile_information(): void
+    {
+        Storage::fake('public');
+        $admin = User::factory()->create();
+        $admin->role = User::ROLE_ADMIN;
+        $admin->save();
+
+        $this->actingAs($admin)
+            ->post(route('profile.update'), [
+                '_method' => 'PATCH',
+                'name' => 'Library Admin',
+                'email' => $admin->email,
+                'avatar' => UploadedFile::fake()->createWithContent(
+                    'admin.png',
+                    base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=')
+                ),
+            ])
+            ->assertRedirect(route('profile.edit'))
+            ->assertSessionHas('success', 'Profile information updated successfully.');
+
+        $admin->refresh();
+        Storage::disk('public')->assertExists($admin->profile_photo_path);
+        $this->assertSame('Library Admin', $admin->name);
+        $this->assertSame(Storage::disk('public')->url($admin->profile_photo_path), $admin->avatar);
+
+        $this->get(route('profile.edit'))
+            ->assertInertia(fn ($page) => $page->where('auth.user.avatar', $admin->avatar));
+    }
+
+    public function test_user_can_replace_and_remove_their_profile_photo(): void
+    {
+        Storage::fake('public');
+        $user = User::factory()->create();
+        $oldPhotoPath = 'profile-photos/old-photo.png';
+        Storage::disk('public')->put($oldPhotoPath, 'old photo');
+        $user->profile_photo_path = $oldPhotoPath;
+        $user->save();
+
+        $this->actingAs($user)
+            ->post(route('profile.update'), [
+                '_method' => 'PATCH',
+                'name' => $user->name,
+                'email' => $user->email,
+                'avatar' => UploadedFile::fake()->createWithContent(
+                    'new-photo.png',
+                    base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=')
+                ),
+            ])
+            ->assertRedirect(route('profile.edit'));
+
+        $user->refresh();
+        Storage::disk('public')->assertMissing($oldPhotoPath);
+        Storage::disk('public')->assertExists($user->profile_photo_path);
+        $newPhotoPath = $user->profile_photo_path;
+
+        $this->post(route('profile.update'), [
+            '_method' => 'PATCH',
+            'name' => $user->name,
+            'email' => $user->email,
+            'remove_avatar' => true,
+        ])->assertRedirect(route('profile.edit'));
+
+        $this->assertNull($user->fresh()->profile_photo_path);
+        Storage::disk('public')->assertMissing($newPhotoPath);
+    }
+
+    public function test_profile_photo_upload_rejects_unsupported_and_oversized_files(): void
+    {
+        Storage::fake('public');
+        $user = User::factory()->create();
+        $this->actingAs($user);
+
+        $this->from(route('profile.edit'))
+            ->post(route('profile.update'), [
+                '_method' => 'PATCH',
+                'name' => $user->name,
+                'email' => $user->email,
+                'avatar' => UploadedFile::fake()->create('avatar.svg', 100, 'image/svg+xml'),
+            ])
+            ->assertRedirect(route('profile.edit'))
+            ->assertSessionHasErrors('avatar');
+
+        $this->from(route('profile.edit'))
+            ->post(route('profile.update'), [
+                '_method' => 'PATCH',
+                'name' => $user->name,
+                'email' => $user->email,
+                'avatar' => UploadedFile::fake()->createWithContent(
+                    'large-avatar.png',
+                    base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=').str_repeat('a', 2049 * 1024)
+                ),
+            ])
+            ->assertRedirect(route('profile.edit'))
+            ->assertSessionHasErrors('avatar');
+    }
+
     public function test_email_verification_status_is_unchanged_when_the_email_address_is_unchanged()
     {
         $user = User::factory()->create();
@@ -83,6 +181,19 @@ class ProfileUpdateTest extends TestCase
 
         $this->assertGuest();
         $this->assertNull($user->fresh());
+    }
+
+    public function test_admin_cannot_delete_their_account(): void
+    {
+        $admin = User::factory()->create();
+        $admin->role = User::ROLE_ADMIN;
+        $admin->save();
+
+        $this->actingAs($admin)
+            ->delete('/settings/profile', ['password' => 'password'])
+            ->assertForbidden();
+
+        $this->assertNotNull($admin->fresh());
     }
 
     public function test_borrower_cannot_delete_account_with_an_unresolved_issued_book(): void
