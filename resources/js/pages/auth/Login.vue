@@ -1,19 +1,16 @@
 <script setup lang="ts">
 import InputError from '@/components/InputError.vue';
-import TextLink from '@/components/TextLink.vue';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import TextLink from '@/components/TextLink.vue';
 import AuthBase from '@/layouts/AuthLayout.vue';
 import { Head, useForm } from '@inertiajs/vue3';
 import { Eye, EyeOff, LoaderCircle, Lock, Mail } from 'lucide-vue-next';
-import { ref } from 'vue';
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
-defineProps<{
-    status?: string;
-    canResetPassword: boolean;
-}>();
+defineProps<{ status?: string }>();
 
 const showPassword = ref(false);
 
@@ -23,10 +20,43 @@ const form = useForm({
     remember: false,
 });
 
+const clearPassword = () => {
+    form.reset('password');
+    showPassword.value = false;
+};
+
+onMounted(() => {
+    clearPassword();
+    window.addEventListener('pageshow', clearPassword);
+});
+
+onBeforeUnmount(() => {
+    window.removeEventListener('pageshow', clearPassword);
+});
+
+watch(
+    () => form.password,
+    (password) => {
+        if (password.length === 0) showPassword.value = false;
+    },
+);
+
 const submit = () => {
     form.post(route('login'), {
-        onFinish: () => form.reset('password'),
+        onFinish: () => {
+            form.reset('password');
+            showPassword.value = false;
+        },
     });
+};
+
+const togglePasswordVisibility = () => {
+    if (form.password.length === 0) {
+        showPassword.value = false;
+        return;
+    }
+
+    showPassword.value = !showPassword.value;
 };
 </script>
 
@@ -38,7 +68,7 @@ const submit = () => {
             {{ status }}
         </div>
 
-        <form @submit.prevent="submit" class="flex flex-col gap-5">
+        <form autocomplete="off" @submit.prevent="submit" class="flex flex-col gap-5">
             <div class="grid gap-5">
                 <div class="grid gap-2">
                     <Label for="email" class="text-sm font-medium text-[#0F172A]">Email address</Label>
@@ -62,14 +92,6 @@ const submit = () => {
                 <div class="grid gap-2">
                     <div class="flex items-center justify-between">
                         <Label for="password" class="text-sm font-medium text-[#0F172A]">Password</Label>
-                        <TextLink
-                            v-if="canResetPassword"
-                            :href="route('password.request')"
-                            class="text-sm font-medium text-[#2563EB] transition-colors hover:text-[#1D4ED8]"
-                            tabindex="5"
-                        >
-                            Forgot password?
-                        </TextLink>
                     </div>
                     <div class="relative">
                         <Lock class="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -78,15 +100,16 @@ const submit = () => {
                             :type="showPassword ? 'text' : 'password'"
                             required
                             tabindex="2"
-                            autocomplete="current-password"
+                            autocomplete="new-password"
                             v-model="form.password"
                             placeholder="Password"
                             class="h-11 rounded-lg border-slate-300 bg-white pl-10 pr-10 text-[#0F172A] shadow-xs transition-all duration-150 focus-visible:border-[#2563EB] focus-visible:ring-2 focus-visible:ring-[#2563EB]/20"
                         />
                         <button
                             type="button"
-                            @click="showPassword = !showPassword"
-                            class="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 transition-colors hover:text-slate-600"
+                            :disabled="form.password.length === 0"
+                            @click="togglePasswordVisibility"
+                            class="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 transition-colors hover:text-slate-600 disabled:cursor-not-allowed disabled:opacity-50"
                             :aria-label="showPassword ? 'Hide password' : 'Show password'"
                         >
                             <EyeOff v-if="showPassword" class="h-4 w-4" />

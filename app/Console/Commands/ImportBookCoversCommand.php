@@ -10,7 +10,7 @@ class ImportBookCoversCommand extends Command
 {
     protected $signature = 'app:import-book-covers';
 
-    protected $description = 'Import existing book cover files from public storage into MariaDB LONGBLOB';
+    protected $description = 'Refresh MIME metadata for book covers already stored on the public disk';
 
     public function handle(): int
     {
@@ -20,42 +20,41 @@ class ImportBookCoversCommand extends Command
 
         $books = Book::query()
             ->whereNotNull('cover_image')
-            ->get(['id', 'title', 'cover_image', 'cover_image_mime', 'cover_image_data']);
+            ->get(['id', 'title', 'cover_image', 'cover_image_mime']);
+
+        $disk = Storage::disk('public');
 
         foreach ($books as $book) {
-            if ($book->cover_image_data !== null && $book->cover_image_mime !== null) {
+            if (! $disk->fileExists($book->cover_image)) {
+                $this->warn("Missing cover file for book #{$book->id} ({$book->title}).");
+                $failed++;
+                continue;
+            }
+
+            $mime = $disk->mimeType($book->cover_image);
+
+            if (! in_array($mime, ['image/jpeg', 'image/png', 'image/webp'], true)) {
+                $this->warn("Unsupported cover image for book #{$book->id} ({$book->title}).");
+                $failed++;
+                continue;
+            }
+
+            if ($book->cover_image_mime === $mime) {
                 $skipped++;
                 continue;
             }
 
-            $disk = Storage::disk('public');
-
-            if (! $disk->exists($book->cover_image)) {
-                $this->warn("Missing file for book #{$book->id} ({$book->title}): {$book->cover_image}");
+            if (! $book->forceFill(['cover_image_mime' => $mime])->saveOrFail()) {
+                $this->error("Failed to refresh the cover metadata for book #{$book->id}.");
                 $failed++;
                 continue;
             }
-
-            $path = $disk->path($book->cover_image);
-            $bytes = @file_get_contents($path);
-            $mime = @mime_content_type($path);
-
-            if ($bytes === false || ! in_array($mime, ['image/jpeg', 'image/png', 'image/webp'], true)) {
-                $this->warn("Invalid or unreadable image for book #{$book->id} ({$book->title}).");
-                $failed++;
-                continue;
-            }
-
-            $book->update([
-                'cover_image_data' => $bytes,
-                'cover_image_mime' => $mime,
-            ]);
 
             $imported++;
         }
 
-        $this->info("Book cover import complete: {$imported} imported, {$skipped} skipped, {$failed} failed.");
+        $this->info("Book cover metadata refresh complete: {$imported} updated, {$skipped} unchanged, {$failed} failed.");
 
-        return self::SUCCESS;
+        return $failed > 0 ? self::FAILURE : self::SUCCESS;
     }
 }

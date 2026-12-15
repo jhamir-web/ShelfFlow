@@ -1,4 +1,5 @@
 import type { LucideIcon } from 'lucide-vue-next';
+import type { PageProps } from '@inertiajs/core';
 
 export interface Auth {
     user: User;
@@ -16,10 +17,18 @@ export interface NavItem {
     isActive?: boolean;
 }
 
-export interface SharedData {
+export interface SharedData extends PageProps {
     name: string;
     quote: { message: string; author: string };
     auth: Auth;
+    flash: {
+        success?: string | null;
+        error?: string | null;
+        warning?: string | null;
+        info?: string | null;
+        temporaryPassword?: string | null;
+    };
+    idleTimeoutSeconds: number;
     ziggy: {
         location: string;
         url: string;
@@ -37,6 +46,7 @@ export interface User {
     email_verified_at: string | null;
     created_at: string;
     updated_at: string;
+    must_change_password?: boolean;
 }
 
 export type BreadcrumbItemType = BreadcrumbItem;

@@ -3,9 +3,9 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import ShelfFlowLayout from '@/layouts/ShelfFlowLayout.vue';
 import { type BreadcrumbItem } from '@/types';
-import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
+import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { Check, ClipboardList, Search, X } from 'lucide-vue-next';
-import { computed, ref } from 'vue';
+import { ref } from 'vue';
 
 interface Borrowing {
     id: number;
@@ -13,11 +13,13 @@ interface Borrowing {
     requested_at: string;
     borrowed_at: string | null;
     due_date: string | null;
+    borrower_name: string | null;
+    borrower_email: string | null;
     user: {
         id: number;
         name: string;
         email: string;
-    };
+    } | null;
     book: {
         id: number;
         title: string;
@@ -54,10 +56,6 @@ const breadcrumbs: BreadcrumbItem[] = [
     { title: 'Admin', href: route('admin.dashboard') },
     { title: 'Borrow Requests' },
 ];
-
-const page = usePage();
-const flashSuccess = computed(() => (page.props.flash as any)?.success as string | undefined);
-const borrowingError = computed(() => (page.props.errors as any)?.borrowing as string | undefined);
 
 const search = ref(props.filters.search ?? '');
 const status = ref(props.filters.status ?? '');
@@ -110,13 +108,6 @@ const formatDate = (value: string | null) => {
 
     <ShelfFlowLayout title="Borrow Requests" :breadcrumbs="breadcrumbs">
         <div class="space-y-6">
-            <div v-if="flashSuccess" class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">
-                {{ flashSuccess }}
-            </div>
-            <div v-if="borrowingError" class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
-                {{ borrowingError }}
-            </div>
-
             <div class="shelf-toolbar sm:flex-row sm:items-center">
                 <form @submit.prevent="applyFilters" class="flex flex-1 flex-wrap items-center gap-2.5">
                     <div class="relative min-w-[220px] flex-1">
@@ -167,8 +158,8 @@ const formatDate = (value: string | null) => {
                         <tbody class="divide-y divide-slate-200">
                             <tr v-for="item in borrowings.data" :key="item.id" class="hover:bg-slate-50/70">
                                 <td class="px-6 py-4">
-                                    <p class="font-medium text-[#0F172A]">{{ item.user.name }}</p>
-                                    <p class="text-xs text-slate-500">{{ item.user.email }}</p>
+                                    <p class="font-medium text-[#0F172A]">{{ item.user?.name ?? item.borrower_name ?? 'Deleted borrower' }}</p>
+                                    <p class="text-xs text-slate-500">{{ item.user?.email ?? item.borrower_email ?? 'Account deleted' }}</p>
                                 </td>
                                 <td class="px-6 py-4">
                                     <p class="font-medium text-[#0F172A]">{{ item.book.title }}</p>

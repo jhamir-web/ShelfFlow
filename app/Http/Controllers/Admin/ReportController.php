@@ -67,7 +67,7 @@ class ReportController extends Controller
             ->with(['user:id,name,email', 'book:id,title,isbn'])
             ->latest('requested_at')
             ->limit(15)
-            ->get(['id', 'user_id', 'book_id', 'status', 'return_status', 'condition', 'requested_at', 'due_date', 'returned_at']);
+            ->get(['id', 'user_id', 'borrower_name', 'borrower_email', 'book_id', 'status', 'return_status', 'condition', 'requested_at', 'due_date', 'returned_at']);
 
         return Inertia::render('admin/Reports/Index', [
             'summary' => $summary,

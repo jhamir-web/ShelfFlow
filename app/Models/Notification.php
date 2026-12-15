@@ -10,6 +10,8 @@ class Notification extends Model
     public const TYPE_ADMIN_REGISTRATION = 'admin_registration';
     public const TYPE_ADMIN_BORROWING_REQUEST = 'admin_borrowing_request';
     public const TYPE_ADMIN_RETURN_REQUEST = 'admin_return_request';
+    public const TYPE_SECURITY_PASSWORD_CHANGED = 'security_password_changed';
+    public const TYPE_SECURITY_PASSWORD_RESET = 'security_password_reset';
 
     public const ADMIN_ACTIVITY_TYPES = [
         self::TYPE_ADMIN_REGISTRATION,

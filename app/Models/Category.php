@@ -19,6 +19,14 @@ class Category extends Model
         'description',
     ];
 
+    protected static function booted(): void
+    {
+        static::saving(function (Category $category) {
+            $category->name = trim($category->name);
+            $category->normalized_name = mb_strtolower($category->name);
+        });
+    }
+
     public function books(): HasMany
     {
         return $this->hasMany(Book::class);

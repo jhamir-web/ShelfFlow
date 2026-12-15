@@ -34,10 +34,10 @@ class DashboardController extends Controller
         ];
 
         $recentTransactions = Borrowing::query()
-            ->with(['user:id,name,email', 'book:id,title,isbn'])
+            ->with(['user:id,name,email', 'book:id,title,isbn,cover_image,cover_image_mime,updated_at'])
             ->latest('requested_at')
             ->limit(5)
-            ->get(['id', 'user_id', 'book_id', 'status', 'return_status', 'requested_at', 'due_date']);
+            ->get(['id', 'user_id', 'borrower_name', 'borrower_email', 'book_id', 'status', 'return_status', 'requested_at', 'due_date']);
 
         $recentBorrowers = User::query()
             ->where('role', User::ROLE_BORROWER)
@@ -46,7 +46,7 @@ class DashboardController extends Controller
             ->get(['id', 'name', 'email', 'created_at']);
 
         $popularBooks = Book::query()
-            ->select(['id', 'title', 'author', 'isbn', 'available_copies', 'total_copies'])
+            ->select(['id', 'title', 'author', 'isbn', 'cover_image', 'cover_image_mime', 'updated_at', 'available_copies', 'total_copies'])
             ->withCount('borrowings')
             ->orderByDesc('borrowings_count')
             ->orderBy('title')

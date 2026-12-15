@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import BookCoverPreviewModal from '@/components/BookCoverPreviewModal.vue';
+import BookCoverThumbnail from '@/components/BookCoverThumbnail.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import ShelfFlowLayout from '@/layouts/ShelfFlowLayout.vue';
 import { type BreadcrumbItem } from '@/types';
-import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
+import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { BookOpen, Eye, LoaderCircle, Search, X } from 'lucide-vue-next';
-import { computed, ref } from 'vue';
+import { ref } from 'vue';
 
 interface CategoryOption {
     id: number;
@@ -61,10 +62,6 @@ const breadcrumbs: BreadcrumbItem[] = [
     { title: 'Borrower', href: route('borrower.dashboard') },
     { title: 'Browse Books' },
 ];
-
-const page = usePage();
-const flashSuccess = computed(() => (page.props.flash as any)?.success as string | undefined);
-const borrowError = computed(() => (page.props.errors as any)?.borrow as string | undefined);
 
 const search = ref(props.filters.search ?? '');
 const categoryId = ref(props.filters.category_id ?? '');
@@ -130,12 +127,6 @@ const canRequest = (book: Book) =>
 
     <ShelfFlowLayout title="Browse Books" :breadcrumbs="breadcrumbs">
         <div class="space-y-6">
-            <div v-if="flashSuccess" class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">
-                {{ flashSuccess }}
-            </div>
-            <div v-if="borrowError" class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
-                {{ borrowError }}
-            </div>
             <div
                 v-if="borrowingSummary.hasUnpaidFines"
                 class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800"
@@ -207,11 +198,7 @@ const canRequest = (book: Book) =>
                         :aria-label="`Preview cover for ${book.title}`"
                         class="shelf-book-cover-frame h-[200px] cursor-zoom-in bg-[#F1F5F9] p-5 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[#2563EB] sm:h-[240px]"
                     >
-                        <img
-                            :src="book.cover_url"
-                            :alt="`${book.title} cover`"
-                            class="max-h-full max-w-full rounded-lg object-contain shadow-sm transition-transform duration-200 hover:scale-[1.02]"
-                        />
+                        <BookCoverThumbnail :src="book.cover_url" :alt="`${book.title} cover`" class="h-full w-full" />
                     </button>
                     <div v-else class="shelf-book-cover-frame h-[200px] bg-[#F1F5F9] sm:h-[240px]">
                         <BookOpen class="h-12 w-12 text-slate-300" />
@@ -288,11 +275,7 @@ const canRequest = (book: Book) =>
                             :aria-label="`Preview cover for ${selectedBook.title}`"
                             class="flex h-24 w-16 shrink-0 cursor-zoom-in items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-slate-100 transition-transform hover:scale-105 focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
                         >
-                            <img
-                                :src="selectedBook.cover_url"
-                                :alt="`${selectedBook.title} cover`"
-                                class="h-full w-full object-cover"
-                            />
+                            <BookCoverThumbnail :src="selectedBook.cover_url" :alt="`${selectedBook.title} cover`" class="h-24 w-16" />
                         </button>
                         <div v-else class="flex h-24 w-16 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-slate-100">
                             <BookOpen class="h-6 w-6 text-slate-300" />

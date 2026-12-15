@@ -3,9 +3,9 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import ShelfFlowLayout from '@/layouts/ShelfFlowLayout.vue';
 import { type BreadcrumbItem } from '@/types';
-import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
+import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { Check, Receipt, Search } from 'lucide-vue-next';
-import { computed, ref } from 'vue';
+import { ref } from 'vue';
 
 interface ChargeItem {
     id: number;
@@ -14,7 +14,8 @@ interface ChargeItem {
     reason: string;
     status: 'unpaid' | 'paid';
     paid_at: string | null;
-    user: { id: number; name: string; email: string };
+    user: { id: number; name: string; email: string } | null;
+    borrowing: { borrower_name: string | null; borrower_email: string | null } | null;
     book: { id: number; title: string; isbn: string };
 }
 
@@ -42,10 +43,6 @@ interface Props {
 const props = defineProps<Props>();
 
 const breadcrumbs: BreadcrumbItem[] = [{ title: 'Admin', href: route('admin.dashboard') }, { title: 'Book Charges' }];
-
-const page = usePage();
-const flashSuccess = computed(() => (page.props.flash as any)?.success as string | undefined);
-const chargeError = computed(() => (page.props.errors as any)?.charge as string | undefined);
 
 const status = ref(props.filters.status ?? '');
 const search = ref(props.filters.search ?? '');
@@ -81,13 +78,6 @@ const formatDate = (value: string | null) => {
 
     <ShelfFlowLayout title="Damaged & Lost Book Charges" :breadcrumbs="breadcrumbs">
         <div class="space-y-6">
-            <div v-if="flashSuccess" class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">
-                {{ flashSuccess }}
-            </div>
-            <div v-if="chargeError" class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
-                {{ chargeError }}
-            </div>
-
             <div class="grid gap-4 sm:grid-cols-2">
                 <div class="shelf-surface p-5">
                     <p class="text-xs font-medium uppercase tracking-wider text-slate-500">Outstanding Unpaid Charges</p>
@@ -145,8 +135,8 @@ const formatDate = (value: string | null) => {
                         <tbody class="divide-y divide-slate-200">
                             <tr v-for="charge in charges.data" :key="charge.id" class="hover:bg-slate-50/70">
                                 <td class="px-6 py-4">
-                                    <p class="font-medium text-[#0F172A]">{{ charge.user.name }}</p>
-                                    <p class="text-xs text-slate-500">{{ charge.user.email }}</p>
+                                    <p class="font-medium text-[#0F172A]">{{ charge.user?.name ?? charge.borrowing?.borrower_name ?? 'Deleted borrower' }}</p>
+                                    <p class="text-xs text-slate-500">{{ charge.user?.email ?? charge.borrowing?.borrower_email ?? 'Account deleted' }}</p>
                                 </td>
                                 <td class="px-6 py-4">
                                     <p class="font-medium text-[#0F172A]">{{ charge.book.title }}</p>

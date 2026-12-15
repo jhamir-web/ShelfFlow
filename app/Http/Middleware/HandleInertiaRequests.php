@@ -5,6 +5,7 @@ namespace App\Http\Middleware;
 use App\Models\Notification;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Crypt;
 use Inertia\Middleware;
 
 class HandleInertiaRequests extends Middleware
@@ -44,7 +45,6 @@ class HandleInertiaRequests extends Middleware
         $adminNotifications = [];
 
         if ($user && $user->isBorrower()) {
-            app(\App\Services\NotificationService::class)->syncDueAndOverdueReminders($user);
             $unreadNotificationsCount = $user->notifications()->whereNull('read_at')->count();
         } elseif ($user && $user->isAdmin() && $user->is_active) {
             $adminNotifications = $user->notifications()
@@ -60,12 +60,21 @@ class HandleInertiaRequests extends Middleware
         }
 
         return array_merge(parent::share($request), [
-            ...parent::share($request),
             'name' => config('app.name'),
             'quote' => ['message' => trim($message), 'author' => trim($author)],
             'auth' => [
                 'user' => $user,
             ],
+            'flash' => [
+                'success' => fn () => $request->session()->get('success'),
+                'error' => fn () => $request->session()->get('error'),
+                'warning' => fn () => $request->session()->get('warning'),
+                'info' => fn () => $request->session()->get('info'),
+                'temporaryPassword' => fn () => $request->session()->has('temporaryPassword')
+                    ? Crypt::decryptString($request->session()->get('temporaryPassword'))
+                    : null,
+            ],
+            'idleTimeoutSeconds' => (int) config('session.idle_timeout', 15) * 60,
             'unreadNotificationsCount' => $unreadNotificationsCount,
             'adminNotifications' => $adminNotifications,
         ]);

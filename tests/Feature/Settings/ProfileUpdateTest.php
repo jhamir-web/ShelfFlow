@@ -2,6 +2,11 @@
 
 namespace Tests\Feature\Settings;
 
+use App\Models\Book;
+use App\Models\BookCharge;
+use App\Models\Borrowing;
+use App\Models\Category;
+use App\Models\Fine;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -73,10 +78,124 @@ class ProfileUpdateTest extends TestCase
 
         $response
             ->assertSessionHasNoErrors()
-            ->assertRedirect('/');
+            ->assertRedirect(route('login'))
+            ->assertSessionHas('success', 'Your account has been successfully deleted.');
 
         $this->assertGuest();
         $this->assertNull($user->fresh());
+    }
+
+    public function test_borrower_cannot_delete_account_with_an_unresolved_issued_book(): void
+    {
+        $user = User::factory()->create();
+        $category = Category::create(['name' => 'Deletion Block']);
+        $book = Book::create([
+            'title' => 'Unreturned Book',
+            'isbn' => 'ISBN-DELETE-BLOCK',
+            'author' => 'Author',
+            'category_id' => $category->id,
+            'total_copies' => 1,
+            'available_copies' => 0,
+        ]);
+        $borrowing = Borrowing::create([
+            'user_id' => $user->id,
+            'book_id' => $book->id,
+            'status' => Borrowing::STATUS_APPROVED,
+            'requested_at' => now(),
+            'borrowed_at' => now(),
+            'due_date' => now()->addDays(3),
+        ]);
+
+        $this->actingAs($user)
+            ->from('/settings/profile')
+            ->delete('/settings/profile', ['password' => 'password'])
+            ->assertRedirect('/settings/profile')
+            ->assertSessionHasErrors('account');
+
+        $this->assertNotNull($user->fresh());
+        $this->assertSame(Borrowing::STATUS_APPROVED, $borrowing->fresh()->status);
+        $this->assertSame(0, $book->fresh()->available_copies);
+    }
+
+    public function test_account_deletion_keeps_history_and_financial_records_and_closes_pending_requests(): void
+    {
+        $user = User::factory()->create();
+        $category = Category::create(['name' => 'Deletion History']);
+        $book = Book::create([
+            'title' => 'Previously Returned Book',
+            'isbn' => 'ISBN-DELETE-HISTORY',
+            'author' => 'Author',
+            'category_id' => $category->id,
+            'total_copies' => 1,
+            'available_copies' => 1,
+        ]);
+        $returned = Borrowing::create([
+            'user_id' => $user->id,
+            'book_id' => $book->id,
+            'status' => Borrowing::STATUS_RETURNED,
+            'requested_at' => now()->subDays(3),
+            'borrowed_at' => now()->subDays(2),
+            'returned_at' => now()->subDay(),
+            'condition' => Borrowing::CONDITION_DAMAGED,
+        ]);
+        $pending = Borrowing::create([
+            'user_id' => $user->id,
+            'book_id' => $book->id,
+            'status' => Borrowing::STATUS_PENDING,
+            'requested_at' => now(),
+        ]);
+        $fine = Fine::create([
+            'borrowing_id' => $returned->id,
+            'user_id' => $user->id,
+            'overdue_days' => 2,
+            'amount' => 10,
+            'status' => Fine::STATUS_UNPAID,
+        ]);
+        $charge = BookCharge::create([
+            'borrowing_id' => $returned->id,
+            'user_id' => $user->id,
+            'book_id' => $book->id,
+            'charge_type' => BookCharge::TYPE_DAMAGE,
+            'amount' => 25,
+            'reason' => 'Damaged cover',
+            'status' => BookCharge::STATUS_UNPAID,
+        ]);
+
+        $this->actingAs($user)
+            ->delete('/settings/profile', ['password' => 'password'])
+            ->assertRedirect(route('login'))
+            ->assertSessionHas('success', 'Your account has been successfully deleted.');
+
+        $this->assertGuest();
+        $this->assertDatabaseHas('borrowings', [
+            'id' => $returned->id,
+            'user_id' => null,
+            'borrower_name' => $user->name,
+            'borrower_email' => $user->email,
+            'condition' => Borrowing::CONDITION_DAMAGED,
+        ]);
+        $this->assertDatabaseHas('borrowings', [
+            'id' => $pending->id,
+            'user_id' => null,
+            'status' => Borrowing::STATUS_REJECTED,
+        ]);
+        $this->assertStringContainsString('request had not been issued', $pending->fresh()->inspection_notes);
+        $this->assertDatabaseHas('fines', ['id' => $fine->id, 'user_id' => null, 'amount' => 10]);
+        $this->assertDatabaseHas('book_charges', ['id' => $charge->id, 'user_id' => null, 'amount' => 25]);
+    }
+
+    public function test_second_deletion_request_is_rejected_after_logout(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->delete('/settings/profile', ['password' => 'password'])
+            ->assertRedirect(route('login'));
+
+        $this->delete('/settings/profile', ['password' => 'password'])
+            ->assertRedirect(route('login'));
+
+        $this->assertDatabaseMissing('users', ['id' => $user->id]);
     }
 
     public function test_correct_password_must_be_provided_to_delete_account()

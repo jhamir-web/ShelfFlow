@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Settings;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Settings\ProfileUpdateRequest;
+use App\Services\BorrowerAccountDeletionService;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -37,13 +38,13 @@ class ProfileController extends Controller
 
         $request->user()->save();
 
-        return to_route('profile.edit');
+        return to_route('profile.edit')->with('success', 'Profile information updated successfully.');
     }
 
     /**
      * Delete the user's profile.
      */
-    public function destroy(Request $request): RedirectResponse
+    public function destroy(Request $request, BorrowerAccountDeletionService $deletion): RedirectResponse
     {
         $request->validate([
             'password' => ['required', 'current_password'],
@@ -51,13 +52,16 @@ class ProfileController extends Controller
 
         $user = $request->user();
 
+        if ($user->isBorrower()) {
+            $deletion->delete($user);
+        } else {
+            $user->delete();
+        }
+
         Auth::logout();
-
-        $user->delete();
-
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        return redirect('/');
+        return to_route('login')->with('success', 'Your account has been successfully deleted.');
     }
 }

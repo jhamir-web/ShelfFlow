@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BookCoverThumbnail from '@/components/BookCoverThumbnail.vue';
 import ShelfFlowLayout from '@/layouts/ShelfFlowLayout.vue';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link } from '@inertiajs/vue3';
@@ -31,8 +32,10 @@ interface Props {
         return_status: string;
         requested_at: string;
         due_date: string | null;
-        user: { id: number; name: string; email: string };
-        book: { id: number; title: string; isbn: string };
+        borrower_name: string | null;
+        borrower_email: string | null;
+        user: { id: number; name: string; email: string } | null;
+        book: { id: number; title: string; isbn: string; cover_url: string | null };
     }>;
     recentBorrowers: Array<{
         id: number;
@@ -45,6 +48,7 @@ interface Props {
         title: string;
         author: string;
         isbn: string;
+        cover_url: string | null;
         available_copies: number;
         total_copies: number;
         borrowings_count: number;
@@ -123,10 +127,10 @@ const formatDate = (value: string | null) => {
                     <Link :href="route('admin.fines.index')" class="shelf-kpi-card">
                         <div class="flex items-center justify-between gap-3">
                             <p class="text-sm font-medium text-slate-500">Outstanding fines</p>
-                            <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-rose-50 text-rose-600"><Receipt class="h-5 w-5" /></span>
+                            <span class="shelf-danger-emphasis flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-rose-50"><Receipt class="h-5 w-5" /></span>
                         </div>
                         <div>
-                            <p class="mt-3 text-2xl font-semibold tracking-tight text-rose-600">{{ formatCurrency(stats.outstandingFines) }}</p>
+                            <p class="shelf-danger-emphasis mt-3 text-2xl font-semibold tracking-tight">{{ formatCurrency(stats.outstandingFines) }}</p>
                             <p class="mt-1 text-xs text-slate-500">Unpaid overdue fines</p>
                         </div>
                     </Link>
@@ -157,9 +161,9 @@ const formatDate = (value: string | null) => {
                     <Link :href="route('admin.returns.index')" class="shelf-metric-card flex items-center justify-between gap-3">
                         <div>
                             <p class="text-xs font-medium text-slate-500">Overdue borrowings</p>
-                            <p class="mt-1 text-xl font-semibold text-red-600">{{ stats.overdueBorrowings }}</p>
+                            <p class="shelf-danger-emphasis mt-1 text-xl font-semibold">{{ stats.overdueBorrowings }}</p>
                         </div>
-                        <AlertTriangle class="h-5 w-5 text-red-600" />
+                        <AlertTriangle class="shelf-danger-emphasis h-5 w-5" />
                     </Link>
                 </div>
             </section>
@@ -183,12 +187,10 @@ const formatDate = (value: string | null) => {
                     </p>
                     <div v-else class="divide-y divide-slate-100">
                         <div v-for="tx in recentTransactions" :key="tx.id" class="shelf-activity-item">
-                            <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-500">
-                                <BookMarked class="h-4 w-4" />
-                            </div>
+                            <BookCoverThumbnail :src="tx.book.cover_url" :alt="`${tx.book.title} cover`" class="w-11" />
                             <div class="min-w-0 flex-1">
                                 <p class="truncate text-sm font-semibold text-[#0F172A]">{{ tx.book.title }}</p>
-                                <p class="mt-0.5 truncate text-xs text-slate-500">{{ tx.user.name }} <span aria-hidden="true">·</span> {{ formatDate(tx.requested_at) }}</p>
+                                <p class="mt-0.5 truncate text-xs text-slate-500">{{ tx.user?.name ?? tx.borrower_name ?? 'Deleted borrower' }} <span aria-hidden="true">·</span> {{ formatDate(tx.requested_at) }}</p>
                             </div>
                             <span class="shrink-0 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium capitalize text-slate-700">
                                 {{ tx.status }}
@@ -214,9 +216,12 @@ const formatDate = (value: string | null) => {
                     </p>
                     <div v-else class="divide-y divide-slate-100">
                         <div v-for="(book, index) in popularBooks" :key="book.id" class="flex items-center gap-3 py-3">
-                            <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-xs font-semibold text-[#2563EB]">
-                                {{ String(index + 1).padStart(2, '0') }}
-                            </span>
+                            <div class="relative shrink-0">
+                                <BookCoverThumbnail :src="book.cover_url" :alt="`${book.title} cover`" class="w-12" />
+                                <span class="absolute -left-2 -top-2 z-10 flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground ring-2 ring-card">
+                                    {{ String(index + 1).padStart(2, '0') }}
+                                </span>
+                            </div>
                             <div class="min-w-0">
                                 <p class="truncate text-sm font-semibold text-[#0F172A]">{{ book.title }}</p>
                                 <p class="truncate text-xs text-slate-500">{{ book.author }}</p>

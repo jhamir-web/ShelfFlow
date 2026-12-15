@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Button } from '@/components/ui/button';
+import BookCoverThumbnail from '@/components/BookCoverThumbnail.vue';
 import { Input } from '@/components/ui/input';
 import ShelfFlowLayout from '@/layouts/ShelfFlowLayout.vue';
 import { type BreadcrumbItem } from '@/types';
@@ -154,10 +155,7 @@ const badgeLabel = (item: HistoryItem) => {
                             <tr v-for="item in borrowings.data" :key="item.id" class="hover:bg-slate-50/70">
                                 <td class="px-6 py-4">
                                     <div class="flex items-center gap-3">
-                                        <div class="flex h-12 w-9 shrink-0 items-center justify-center overflow-hidden rounded border border-slate-200 bg-slate-100">
-                                            <img v-if="item.book.cover_url" :src="item.book.cover_url" :alt="item.book.title" class="h-full w-full object-cover" />
-                                            <BookOpen v-else class="h-4 w-4 text-slate-400" />
-                                        </div>
+                                        <BookCoverThumbnail :src="item.book.cover_url" :alt="`${item.book.title} cover`" class="h-12 w-9" />
                                         <div>
                                             <p class="font-medium text-[#0F172A]">{{ item.book.title }}</p>
                                             <p class="text-xs text-slate-500">{{ item.book.author }} • {{ item.book.isbn }}</p>

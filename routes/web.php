@@ -41,6 +41,18 @@ Route::get('dashboard', $redirectToRoleDashboard)
     ->middleware(['auth', 'verified'])
     ->name('dashboard');
 
+Route::post('session/activity', function (Request $request) {
+    return response()->json([
+        'lastActivityAt' => $request->user()?->last_activity_at?->timestamp,
+    ]);
+})->name('session.activity');
+
+Route::post('session/expire', function (Request $request) {
+    return response()->json([
+        'lastActivityAt' => $request->user()?->last_activity_at?->timestamp,
+    ]);
+})->name('session.expire');
+
 Route::middleware(['auth', 'verified', 'role:admin'])
     ->prefix('admin')
     ->name('admin.')
@@ -56,6 +68,8 @@ Route::middleware(['auth', 'verified', 'role:admin'])
         Route::get('borrowers', [AdminBorrowerController::class, 'index'])->name('borrowers.index');
         Route::get('borrowers/{borrower}', [AdminBorrowerController::class, 'show'])->name('borrowers.show');
         Route::post('borrowers/{borrower}/toggle-status', [AdminBorrowerController::class, 'toggleStatus'])->name('borrowers.toggle-status');
+        Route::delete('borrowers/{borrower}', [AdminBorrowerController::class, 'destroy'])->name('borrowers.destroy');
+        Route::post('borrowers/{borrower}/reset-password', [AdminBorrowerController::class, 'resetPassword'])->name('borrowers.reset-password');
 
         Route::get('borrowings', [AdminBorrowingController::class, 'index'])->name('borrowings.index');
         Route::get('active-borrowings', [AdminBorrowingController::class, 'active'])->name('borrowings.active');

@@ -23,6 +23,8 @@ class Borrowing extends Model
 
     protected $fillable = [
         'user_id',
+        'borrower_name',
+        'borrower_email',
         'book_id',
         'approved_by',
         'returned_by',

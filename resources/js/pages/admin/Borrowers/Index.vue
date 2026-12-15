@@ -3,9 +3,9 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import ShelfFlowLayout from '@/layouts/ShelfFlowLayout.vue';
 import { type BreadcrumbItem } from '@/types';
-import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
+import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { Eye, LoaderCircle, Search, Users } from 'lucide-vue-next';
-import { computed, ref } from 'vue';
+import { ref } from 'vue';
 
 interface Borrower {
     id: number;
@@ -38,10 +38,6 @@ interface Props {
 const props = defineProps<Props>();
 
 const breadcrumbs: BreadcrumbItem[] = [{ title: 'Admin', href: route('admin.dashboard') }, { title: 'Borrowers' }];
-
-const page = usePage();
-const flashSuccess = computed(() => (page.props.flash as any)?.success as string | undefined);
-const borrowerError = computed(() => (page.props.errors as any)?.borrower as string | undefined);
 
 const search = ref(props.filters.search ?? '');
 const status = ref(props.filters.status ?? '');
@@ -88,13 +84,6 @@ const totalUnpaid = (b: Borrower) => {
 
     <ShelfFlowLayout title="Borrowers" :breadcrumbs="breadcrumbs">
         <div class="space-y-6">
-            <div v-if="flashSuccess" class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">
-                {{ flashSuccess }}
-            </div>
-            <div v-if="borrowerError" class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
-                {{ borrowerError }}
-            </div>
-
             <div class="shelf-toolbar sm:flex-row sm:items-center">
                 <form @submit.prevent="applyFilters" class="flex flex-1 flex-wrap items-center gap-2.5">
                     <div class="relative min-w-[220px] flex-1">

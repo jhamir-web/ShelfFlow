@@ -3,9 +3,9 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import ShelfFlowLayout from '@/layouts/ShelfFlowLayout.vue';
 import { type BreadcrumbItem } from '@/types';
-import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
+import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { Check, Receipt, Search } from 'lucide-vue-next';
-import { computed, ref } from 'vue';
+import { ref } from 'vue';
 
 interface FineItem {
     id: number;
@@ -17,9 +17,11 @@ interface FineItem {
         id: number;
         name: string;
         email: string;
-    };
+    } | null;
     borrowing: {
         id: number;
+        borrower_name: string | null;
+        borrower_email: string | null;
         book: {
             id: number;
             title: string;
@@ -60,10 +62,6 @@ const breadcrumbs: BreadcrumbItem[] = [
     { title: 'Fines' },
 ];
 
-const page = usePage();
-const flashSuccess = computed(() => (page.props.flash as any)?.success as string | undefined);
-const fineError = computed(() => (page.props.errors as any)?.fine as string | undefined);
-
 const status = ref(props.filters.status ?? '');
 const search = ref(props.filters.search ?? '');
 const payForm = useForm({});
@@ -98,13 +96,6 @@ const formatDate = (value: string | null) => {
 
     <ShelfFlowLayout title="Fine Management" :breadcrumbs="breadcrumbs">
         <div class="space-y-6">
-            <div v-if="flashSuccess" class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">
-                {{ flashSuccess }}
-            </div>
-            <div v-if="fineError" class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
-                {{ fineError }}
-            </div>
-
             <div class="grid gap-4 sm:grid-cols-2">
                 <div class="shelf-surface p-5">
                     <p class="text-xs font-medium uppercase tracking-wider text-slate-500">Outstanding Unpaid Fines</p>
@@ -164,8 +155,8 @@ const formatDate = (value: string | null) => {
                         <tbody class="divide-y divide-slate-200">
                             <tr v-for="fine in fines.data" :key="fine.id" class="hover:bg-slate-50/70">
                                 <td class="px-6 py-4">
-                                    <p class="font-medium text-[#0F172A]">{{ fine.user.name }}</p>
-                                    <p class="text-xs text-slate-500">{{ fine.user.email }}</p>
+                                    <p class="font-medium text-[#0F172A]">{{ fine.user?.name ?? fine.borrowing.borrower_name ?? 'Deleted borrower' }}</p>
+                                    <p class="text-xs text-slate-500">{{ fine.user?.email ?? fine.borrowing.borrower_email ?? 'Account deleted' }}</p>
                                 </td>
                                 <td class="px-6 py-4">
                                     <p class="font-medium text-[#0F172A]">{{ fine.borrowing.book.title }}</p>

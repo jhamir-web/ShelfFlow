@@ -32,6 +32,7 @@ html {
         --sf-danger: #ce273b;
         --sf-danger-soft: #f8e3e7;
         --sf-danger-hover: #b31f32;
+        --sf-danger-emphasis: #9f1d31;
         --background: 240 100% 100%;
         --foreground: 200 5% 24%;
         --card: 0 0% 100%;
@@ -91,6 +92,7 @@ html {
         --sf-danger: #f9909e;
         --sf-danger-soft: #68242e;
         --sf-danger-hover: #e75c71;
+        --sf-danger-emphasis: #ff96a2;
         --background: 200 5% 24%;
         --foreground: 240 100% 100%;
         --card: 200 5% 20%;
@@ -610,6 +612,10 @@ html.dark .shelf-content-card h3 {
 }
 
 @layer components {
+    .shelf-danger-emphasis {
+        color: var(--sf-danger-emphasis);
+    }
+
     .shelf-surface {
         @apply rounded-2xl border bg-white shadow-xs;
         border-color: var(--sf-border);
@@ -687,9 +693,6 @@ html.dark .shelf-content-card h3 {
         @apply flex w-full items-center justify-center overflow-hidden bg-slate-50;
     }
 
-    .shelf-page-enter {
-        animation: shelf-page-enter 180ms ease-out both;
-    }
 }
 
 .shelf-modal-enter-active,
@@ -727,16 +730,6 @@ html.dark .shelf-content-card h3 {
 .borrowing-card-leave-to {
     opacity: 0;
     transform: translateY(4px);
-}
-
-@keyframes shelf-page-enter {
-    from {
-        opacity: 0;
-    }
-
-    to {
-        opacity: 1;
-    }
 }
 
 @media (prefers-reduced-motion: reduce) {

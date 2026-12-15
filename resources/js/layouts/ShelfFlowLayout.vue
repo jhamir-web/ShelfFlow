@@ -27,7 +27,7 @@ import {
     Users,
     X,
 } from 'lucide-vue-next';
-import { computed, ref, watch } from 'vue';
+import { computed, ref } from 'vue';
 
 interface Props {
     title: string;
@@ -70,17 +70,6 @@ const profileMenuOpen = ref(false);
 const adminNotificationMenuOpen = ref(false);
 const profileMenuElement = ref<HTMLElement | null>(null);
 const adminNotificationMenuElement = ref<HTMLElement | null>(null);
-const pageTransitionActive = ref(true);
-
-watch(
-    () => page.url,
-    () => {
-        pageTransitionActive.value = false;
-        requestAnimationFrame(() => {
-            pageTransitionActive.value = true;
-        });
-    },
-);
 
 onClickOutside(profileMenuElement, () => {
     profileMenuOpen.value = false;
@@ -501,7 +490,7 @@ const logout = () => {
 
             <!-- Page Content -->
             <main class="min-w-0 flex-1 p-4 sm:p-6 lg:p-8">
-                <div :class="['mx-auto min-w-0 w-full max-w-[1600px]', pageTransitionActive && 'shelf-page-enter']">
+                <div class="mx-auto min-w-0 w-full max-w-[1600px]">
                     <slot />
                 </div>
             </main>

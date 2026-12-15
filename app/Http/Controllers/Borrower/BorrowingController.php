@@ -7,9 +7,12 @@ use App\Models\Book;
 use App\Models\Borrowing;
 use App\Models\LibrarySetting;
 use App\Models\Notification;
+use App\Models\User;
 use App\Services\NotificationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -47,63 +50,70 @@ class BorrowingController extends Controller
             'book_id' => ['required', 'integer', 'exists:books,id'],
         ]);
 
-        $user = $request->user();
+        DB::transaction(function () use ($request, $notifications, $validated) {
+            $user = User::query()
+                ->whereKey($request->user()->id)
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        if ($user->hasAnyUnpaidCharges()) {
-            return back()->withErrors([
-                'borrow' => 'You cannot submit new borrowing requests while you have unpaid fines or book charges.',
+            if ($user->hasAnyUnpaidCharges()) {
+                throw ValidationException::withMessages([
+                    'borrow' => 'You cannot submit new borrowing requests while you have unpaid fines or book charges.',
+                ]);
+            }
+
+            $activeApprovedCount = $user->borrowings()
+                ->where('status', Borrowing::STATUS_APPROVED)
+                ->count();
+
+            if ($activeApprovedCount >= LibrarySetting::current()->max_active_borrowings) {
+                throw ValidationException::withMessages([
+                    'borrow' => 'You have reached the maximum number of active borrowed books.',
+                ]);
+            }
+
+            $book = Book::query()->whereKey($validated['book_id'])->lockForUpdate()->firstOrFail();
+
+            if ($book->available_copies < 1) {
+                throw ValidationException::withMessages([
+                    'borrow' => 'This book currently has no available copies.',
+                ]);
+            }
+
+            $hasDuplicate = $user->borrowings()
+                ->where('book_id', $book->id)
+                ->whereIn('status', [Borrowing::STATUS_PENDING, Borrowing::STATUS_APPROVED])
+                ->exists();
+
+            if ($hasDuplicate) {
+                throw ValidationException::withMessages([
+                    'borrow' => 'You already have a pending or active borrowing for this book.',
+                ]);
+            }
+
+            $borrowing = Borrowing::create([
+                'user_id' => $user->id,
+                'borrower_name' => $user->name,
+                'borrower_email' => $user->email,
+                'book_id' => $book->id,
+                'status' => Borrowing::STATUS_PENDING,
+                'requested_at' => now(),
             ]);
-        }
 
-        $activeApprovedCount = $user->borrowings()
-            ->where('status', Borrowing::STATUS_APPROVED)
-            ->count();
+            $notifications->notify(
+                $user->id,
+                'borrowing_requested',
+                'Borrowing Request Submitted',
+                "Your request to borrow \"{$book->title}\" has been submitted and is awaiting admin approval."
+            );
 
-        if ($activeApprovedCount >= LibrarySetting::current()->max_active_borrowings) {
-            return back()->withErrors([
-                'borrow' => 'You have reached the maximum number of active borrowed books.',
-            ]);
-        }
-
-        $book = Book::findOrFail($validated['book_id']);
-
-        if ($book->available_copies < 1) {
-            return back()->withErrors([
-                'borrow' => 'This book currently has no available copies.',
-            ]);
-        }
-
-        $hasDuplicate = $user->borrowings()
-            ->where('book_id', $book->id)
-            ->whereIn('status', [Borrowing::STATUS_PENDING, Borrowing::STATUS_APPROVED])
-            ->exists();
-
-        if ($hasDuplicate) {
-            return back()->withErrors([
-                'borrow' => 'You already have a pending or active borrowing for this book.',
-            ]);
-        }
-
-        $borrowing = Borrowing::create([
-            'user_id' => $user->id,
-            'book_id' => $book->id,
-            'status' => Borrowing::STATUS_PENDING,
-            'requested_at' => now(),
-        ]);
-
-        $notifications->notify(
-            $user->id,
-            'borrowing_requested',
-            'Borrowing Request Submitted',
-            "Your request to borrow \"{$book->title}\" has been submitted and is awaiting admin approval."
-        );
-
-        $notifications->notifyAdmins(
-            Notification::TYPE_ADMIN_BORROWING_REQUEST,
-            'New borrowing request',
-            "{$user->name} requested to borrow \"{$book->title}\".",
-            "borrowing-request:{$borrowing->id}"
-        );
+            $notifications->notifyAdmins(
+                Notification::TYPE_ADMIN_BORROWING_REQUEST,
+                'New borrowing request',
+                "{$user->name} requested to borrow \"{$book->title}\".",
+                "borrowing-request:{$borrowing->id}"
+            );
+        });
 
         return back()->with('success', 'Borrowing request submitted successfully.');
     }

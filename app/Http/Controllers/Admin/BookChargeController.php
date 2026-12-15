@@ -20,6 +20,7 @@ class BookChargeController extends Controller
             ->with([
                 'user:id,name,email',
                 'book:id,title,isbn',
+                'borrowing:id,borrower_name,borrower_email',
                 'recorder:id,name',
                 'paidBy:id,name',
             ])
@@ -27,6 +28,7 @@ class BookChargeController extends Controller
             ->when($search !== '', function ($query) use ($search) {
                 $query->where(function ($q) use ($search) {
                     $q->whereHas('user', fn ($uq) => $uq->where('name', 'like', "%{$search}%")->orWhere('email', 'like', "%{$search}%"))
+                        ->orWhereHas('borrowing', fn ($bq) => $bq->where('borrower_name', 'like', "%{$search}%")->orWhere('borrower_email', 'like', "%{$search}%"))
                         ->orWhereHas('book', fn ($bq) => $bq->where('title', 'like', "%{$search}%")->orWhere('isbn', 'like', "%{$search}%"));
                 });
             })

@@ -6,15 +6,17 @@ use App\Http\Controllers\Controller;
 use App\Models\Borrowing;
 use App\Models\Fine;
 use App\Models\LibrarySetting;
+use App\Services\NotificationService;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class DashboardController extends Controller
 {
-    public function index(Request $request): Response
+    public function index(Request $request, NotificationService $notificationService): Response
     {
         $user = $request->user();
+        $notificationService->syncDueAndOverdueReminders($user);
         $settings = LibrarySetting::current();
         $todayStart = now('Asia/Manila')->startOfDay();
 

@@ -39,6 +39,8 @@ class AdminDashboardTest extends TestCase
             'isbn' => 'ISBN-1',
             'author' => 'Author 1',
             'category_id' => $category->id,
+            'cover_image_mime' => 'image/png',
+            'cover_image_data' => base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='),
             'total_copies' => 5,
             'available_copies' => 3,
         ]);
@@ -105,6 +107,10 @@ class AdminDashboardTest extends TestCase
                 ->has('recentBorrowers', 2)
                 ->has('popularBooks', 2)
                 ->where('popularBooks.0.title', 'Laravel Guide')
+                ->where('recentTransactions.0.book.cover_url', null)
+                ->where('recentTransactions.1.book.cover_url', fn ($url) => str_contains($url, "/books/{$book1->id}/cover"))
+                ->where('popularBooks.0.cover_url', fn ($url) => str_contains($url, "/books/{$book1->id}/cover"))
+                ->where('popularBooks.1.cover_url', null)
             );
     }
 }

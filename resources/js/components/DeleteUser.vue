@@ -48,7 +48,7 @@ const closeModal = () => {
         <div class="delete-account-warning space-y-4 rounded-lg border p-4">
             <div class="relative space-y-0.5 text-red-600 dark:text-red-100">
                 <p class="font-medium">Warning</p>
-                <p class="text-sm">Please proceed with caution, this cannot be undone.</p>
+                <p class="text-sm">Account deletion is permanent. Your borrowing and financial history will be retained.</p>
             </div>
             <Dialog>
                 <DialogTrigger as-child>
@@ -59,8 +59,8 @@ const closeModal = () => {
                         <DialogHeader class="space-y-3">
                             <DialogTitle>Are you sure you want to delete your account?</DialogTitle>
                             <DialogDescription>
-                                Once your account is deleted, all of its resources and data will also be permanently deleted. Please enter your
-                                password to confirm you would like to permanently delete your account.
+                                Please enter your current password to confirm. All currently borrowed books must first be returned or resolved
+                                with the library. Pending borrowing requests will be closed, and historical borrowing and financial records will be retained.
                             </DialogDescription>
                         </DialogHeader>
 
@@ -72,11 +72,11 @@ const closeModal = () => {
 
                         <DialogFooter>
                             <DialogClose as-child>
-                                <Button variant="secondary" @click="closeModal"> Cancel </Button>
+                                <Button type="button" variant="secondary" @click="closeModal"> Cancel </Button>
                             </DialogClose>
 
-                            <Button variant="destructive" :disabled="form.processing">
-                                <button type="submit">Delete account</button>
+                            <Button type="submit" variant="destructive" :disabled="form.processing">
+                                Delete account
                             </Button>
                         </DialogFooter>
                     </form>

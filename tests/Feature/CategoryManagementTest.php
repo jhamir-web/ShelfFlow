@@ -6,6 +6,8 @@ use App\Models\Book;
 use App\Models\Category;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class CategoryManagementTest extends TestCase
@@ -81,6 +83,51 @@ class CategoryManagementTest extends TestCase
         $this->actingAs($admin)
             ->post('/admin/categories', ['name' => 'History'])
             ->assertSessionHasErrors('name');
+    }
+
+    public function test_category_names_ignore_case_and_surrounding_whitespace_on_create_and_update(): void
+    {
+        $admin = $this->createAdmin();
+
+        $this->actingAs($admin)
+            ->post('/admin/categories', ['name' => '  Science  '])
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+
+        $category = Category::where('normalized_name', 'science')->firstOrFail();
+        $this->assertSame('Science', $category->name);
+
+        foreach (['science', ' Science '] as $duplicateName) {
+            $this->actingAs($admin)
+                ->post('/admin/categories', ['name' => $duplicateName])
+                ->assertSessionHasErrors('name');
+        }
+
+        $this->actingAs($admin)
+            ->put("/admin/categories/{$category->id}", ['name' => '  SCIENCE  '])
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+
+        $other = Category::create(['name' => 'History']);
+        $this->actingAs($admin)
+            ->put("/admin/categories/{$other->id}", ['name' => ' sCiEnCe '])
+            ->assertSessionHasErrors('name');
+
+        $this->assertSame('History', $other->fresh()->name);
+    }
+
+    public function test_database_rejects_duplicate_normalized_category_names(): void
+    {
+        Category::create(['name' => 'Science']);
+
+        $this->expectException(QueryException::class);
+
+        DB::table('categories')->insert([
+            'name' => 'SCIENCE',
+            'normalized_name' => 'science',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
     }
 
     public function test_category_assigned_to_existing_books_cannot_be_deleted(): void

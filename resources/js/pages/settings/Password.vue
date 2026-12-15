@@ -2,7 +2,6 @@
 import InputError from '@/components/InputError.vue';
 import ShelfFlowLayout from '@/layouts/ShelfFlowLayout.vue';
 import SettingsLayout from '@/layouts/settings/Layout.vue';
-import { TransitionRoot } from '@headlessui/vue';
 import { Head, useForm } from '@inertiajs/vue3';
 import { ref } from 'vue';
 
@@ -109,16 +108,6 @@ const updatePassword = () => {
 
                     <div class="flex items-center gap-4">
                         <Button :disabled="form.processing">Save password</Button>
-
-                        <TransitionRoot
-                            :show="form.recentlySuccessful"
-                            enter="transition ease-in-out"
-                            enter-from="opacity-0"
-                            leave="transition ease-in-out"
-                            leave-to="opacity-0"
-                        >
-                            <p class="text-sm text-neutral-600">Saved</p>
-                        </TransitionRoot>
                     </div>
                 </form>
             </div>

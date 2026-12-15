@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 
 class Book extends Model
 {
@@ -47,6 +48,10 @@ class Book extends Model
     {
         if (! $this->cover_image_mime) {
             return null;
+        }
+
+        if ($this->cover_image && Storage::disk('public')->fileExists($this->cover_image)) {
+            return Storage::disk('public')->url($this->cover_image);
         }
 
         return route('books.cover', [

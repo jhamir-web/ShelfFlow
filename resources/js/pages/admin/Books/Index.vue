@@ -1,14 +1,15 @@
 <script setup lang="ts">
 import BookCoverPreviewModal from '@/components/BookCoverPreviewModal.vue';
+import BookCoverThumbnail from '@/components/BookCoverThumbnail.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import ShelfFlowLayout from '@/layouts/ShelfFlowLayout.vue';
 import { type BreadcrumbItem } from '@/types';
-import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
+import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { BookMarked, BookOpen, ImagePlus, LayoutGrid, List, LoaderCircle, Pencil, Plus, Search, Trash2, X } from 'lucide-vue-next';
-import { computed, ref } from 'vue';
+import { ref } from 'vue';
 
 interface CategoryOption {
     id: number;
@@ -63,10 +64,6 @@ const props = defineProps<Props>();
 
 const breadcrumbs: BreadcrumbItem[] = [{ title: 'Admin', href: route('admin.dashboard') }, { title: 'Books Management' }];
 
-const page = usePage();
-const flashSuccess = computed(() => (page.props.flash as any)?.success as string | undefined);
-const deleteError = computed(() => (page.props.errors as any)?.delete as string | undefined);
-
 const search = ref(props.filters.search ?? '');
 const categoryId = ref(props.filters.category_id ?? '');
 const availability = ref(props.filters.availability ?? '');
@@ -76,6 +73,7 @@ const showFormModal = ref(false);
 const editingBook = ref<Book | null>(null);
 const deletingBook = ref<Book | null>(null);
 const coverPreview = ref<string | null>(null);
+const coverInput = ref<HTMLInputElement | null>(null);
 const previewModal = ref<{ open: boolean; src: string | null; alt: string }>({
     open: false,
     src: null,
@@ -103,6 +101,7 @@ const form = useForm({
     total_copies: 1,
     available_copies: 1,
     cover_image: null as File | null,
+    remove_cover_image: false as boolean,
 });
 
 const deleteForm = useForm({});
@@ -133,6 +132,8 @@ const openCreateModal = () => {
     form._method = 'POST';
     form.total_copies = 1;
     form.available_copies = 1;
+    form.remove_cover_image = false;
+    if (coverInput.value) coverInput.value.value = '';
     form.clearErrors();
     showFormModal.value = true;
 };
@@ -151,7 +152,9 @@ const openEditModal = (book: Book) => {
     form.total_copies = book.total_copies;
     form.available_copies = book.available_copies;
     form.cover_image = null;
+    form.remove_cover_image = false;
     form.clearErrors();
+    if (coverInput.value) coverInput.value.value = '';
     showFormModal.value = true;
 };
 
@@ -159,6 +162,7 @@ const closeFormModal = () => {
     showFormModal.value = false;
     editingBook.value = null;
     coverPreview.value = null;
+    if (coverInput.value) coverInput.value.value = '';
     form.reset();
     form.clearErrors();
 };
@@ -167,7 +171,15 @@ const handleCoverChange = (event: Event) => {
     const target = event.target as HTMLInputElement;
     const file = target.files?.[0] ?? null;
     form.cover_image = file;
+    form.remove_cover_image = false;
     coverPreview.value = file ? URL.createObjectURL(file) : (editingBook.value?.cover_url ?? null);
+};
+
+const removeCover = () => {
+    form.cover_image = null;
+    form.remove_cover_image = true;
+    coverPreview.value = null;
+    if (coverInput.value) coverInput.value.value = '';
 };
 
 const submitForm = () => {
@@ -209,14 +221,6 @@ const submitDelete = () => {
 
     <ShelfFlowLayout title="Books Management" :breadcrumbs="breadcrumbs">
         <div class="space-y-6">
-            <!-- Flash / Error Banners -->
-            <div v-if="flashSuccess" class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">
-                {{ flashSuccess }}
-            </div>
-            <div v-if="deleteError" class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
-                {{ deleteError }}
-            </div>
-
             <section aria-labelledby="inventory-overview-title" class="space-y-4">
                 <div>
                     <p class="shelf-eyebrow">COLLECTION</p>
@@ -397,11 +401,7 @@ const submitDelete = () => {
                         :aria-label="`Preview cover for ${book.title}`"
                         class="shelf-book-cover-frame h-[200px] focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[#2563EB] md:h-[240px]"
                     >
-                        <img
-                            :src="book.cover_url"
-                            :alt="`${book.title} cover`"
-                            class="h-full w-full object-contain p-4 transition-transform duration-200 group-hover:scale-[1.02]"
-                        />
+                        <BookCoverThumbnail :src="book.cover_url" :alt="`${book.title} cover`" class="h-full w-full" />
                     </button>
                     <div v-else class="shelf-book-cover-frame h-[200px] bg-[#F1F5F9] md:h-[240px]">
                         <BookOpen class="h-12 w-12 text-slate-300" />
@@ -487,7 +487,7 @@ const submitDelete = () => {
                                         :aria-label="`Preview cover for ${book.title}`"
                                         class="flex h-12 w-9 shrink-0 cursor-zoom-in items-center justify-center overflow-hidden rounded-md border border-slate-200 bg-slate-100 transition-transform hover:scale-105 focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
                                     >
-                                        <img :src="book.cover_url" :alt="`${book.title} cover`" class="h-full w-full object-cover" />
+                                        <BookCoverThumbnail :src="book.cover_url" :alt="`${book.title} cover`" class="h-12 w-9" />
                                     </button>
                                     <div
                                         v-else
@@ -714,6 +714,7 @@ const submitDelete = () => {
                                         <ImagePlus v-else class="h-5 w-5 text-slate-400" />
                                     </div>
                                     <input
+                                        ref="coverInput"
                                         id="book-cover"
                                         type="file"
                                         accept="image/jpeg,image/png,image/webp"
@@ -721,6 +722,17 @@ const submitDelete = () => {
                                         class="block w-full text-sm text-slate-500 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-100 file:px-3 file:py-2 file:text-xs file:font-medium file:text-slate-700 hover:file:bg-slate-200"
                                     />
                                 </div>
+                                <Button
+                                    v-if="editingBook?.cover_url && !form.remove_cover_image && !form.cover_image"
+                                    type="button"
+                                    variant="outline"
+                                    class="w-fit rounded-lg border-slate-300"
+                                    @click="removeCover"
+                                >
+                                    <X class="mr-2 h-4 w-4" />
+                                    Remove current cover
+                                </Button>
+                                <p v-else-if="form.remove_cover_image" class="text-xs text-slate-500">The cover will be removed when changes are saved.</p>
                                 <InputError :message="form.errors.cover_image" />
                             </div>
 

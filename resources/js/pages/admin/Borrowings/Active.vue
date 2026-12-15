@@ -14,7 +14,9 @@ interface ActiveBorrowing {
     borrowed_at: string | null;
     due_date: string | null;
     is_overdue: boolean;
-    user: { id: number; name: string; email: string };
+    borrower_name: string | null;
+    borrower_email: string | null;
+    user: { id: number; name: string; email: string } | null;
     book: { id: number; title: string; author: string; isbn: string };
 }
 
@@ -118,8 +120,8 @@ const formatDate = (value: string | null) => {
                             <div class="grid min-w-0 gap-4 sm:grid-cols-2">
                                 <div class="min-w-0">
                                     <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Borrower</p>
-                                    <p class="mt-1 break-words text-sm font-medium text-[#0F172A]">{{ item.user.name }}</p>
-                                    <p class="break-all text-xs text-slate-500">{{ item.user.email }}</p>
+                                    <p class="mt-1 break-words text-sm font-medium text-[#0F172A]">{{ item.user?.name ?? item.borrower_name ?? 'Deleted borrower' }}</p>
+                                    <p class="break-all text-xs text-slate-500">{{ item.user?.email ?? item.borrower_email ?? 'Account deleted' }}</p>
                                 </div>
 
                                 <div class="min-w-0">
@@ -176,8 +178,8 @@ const formatDate = (value: string | null) => {
                             <tbody class="divide-y divide-slate-200">
                                 <tr v-for="item in borrowings.data" :key="item.id" class="hover:bg-slate-50/70">
                                     <td class="px-6 py-4">
-                                        <p class="font-medium text-[#0F172A]">{{ item.user.name }}</p>
-                                        <p class="text-xs text-slate-500">{{ item.user.email }}</p>
+                                        <p class="font-medium text-[#0F172A]">{{ item.user?.name ?? item.borrower_name ?? 'Deleted borrower' }}</p>
+                                        <p class="text-xs text-slate-500">{{ item.user?.email ?? item.borrower_email ?? 'Account deleted' }}</p>
                                     </td>
                                     <td class="px-6 py-4">
                                         <p class="font-medium text-[#0F172A]">{{ item.book.title }}</p>

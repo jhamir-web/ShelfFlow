@@ -19,7 +19,7 @@ class FineController extends Controller
         $fines = Fine::query()
             ->with([
                 'user:id,name,email',
-                'borrowing:id,book_id,due_date,returned_at',
+                'borrowing:id,book_id,borrower_name,borrower_email,due_date,returned_at',
                 'borrowing.book:id,title,isbn',
                 'recorder:id,name',
             ])
@@ -27,6 +27,7 @@ class FineController extends Controller
             ->when($search !== '', function ($query) use ($search) {
                 $query->where(function ($q) use ($search) {
                     $q->whereHas('user', fn ($uq) => $uq->where('name', 'like', "%{$search}%")->orWhere('email', 'like', "%{$search}%"))
+                        ->orWhereHas('borrowing', fn ($bq) => $bq->where('borrower_name', 'like', "%{$search}%")->orWhere('borrower_email', 'like', "%{$search}%"))
                         ->orWhereHas('borrowing.book', fn ($bq) => $bq->where('title', 'like', "%{$search}%")->orWhere('isbn', 'like', "%{$search}%"));
                 });
             })

@@ -34,7 +34,9 @@ interface Props {
         requested_at: string;
         due_date: string | null;
         returned_at: string | null;
-        user: { name: string; email: string };
+        borrower_name: string | null;
+        borrower_email: string | null;
+        user: { name: string; email: string } | null;
         book: { title: string; isbn: string };
     }>;
     filters: {
@@ -176,8 +178,8 @@ const formatDate = (value: string | null) => {
                         <tbody class="divide-y divide-slate-200">
                             <tr v-for="tx in transactions" :key="tx.id" class="hover:bg-slate-50/70">
                                 <td class="px-6 py-4">
-                                    <p class="font-medium text-[#0F172A]">{{ tx.user.name }}</p>
-                                    <p class="text-xs text-slate-500">{{ tx.user.email }}</p>
+                                    <p class="font-medium text-[#0F172A]">{{ tx.user?.name ?? tx.borrower_name ?? 'Deleted borrower' }}</p>
+                                    <p class="text-xs text-slate-500">{{ tx.user?.email ?? tx.borrower_email ?? 'Account deleted' }}</p>
                                 </td>
                                 <td class="px-6 py-4">
                                     <p class="font-medium text-[#0F172A]">{{ tx.book.title }}</p>

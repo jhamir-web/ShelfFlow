@@ -2,9 +2,9 @@
 import { Button } from '@/components/ui/button';
 import ShelfFlowLayout from '@/layouts/ShelfFlowLayout.vue';
 import { type BreadcrumbItem } from '@/types';
-import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
+import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { BookMarked, LoaderCircle, XCircle } from 'lucide-vue-next';
-import { computed, ref } from 'vue';
+import { ref } from 'vue';
 
 interface Borrowing {
     id: number;
@@ -53,10 +53,6 @@ const breadcrumbs: BreadcrumbItem[] = [
     { title: 'Borrower', href: route('borrower.dashboard') },
     { title: 'My Borrowings' },
 ];
-
-const page = usePage();
-const flashSuccess = computed(() => (page.props.flash as any)?.success as string | undefined);
-const borrowError = computed(() => (page.props.errors as any)?.borrow as string | undefined);
 
 const statusFilter = ref(props.filters.status ?? '');
 const cancelForm = useForm({});
@@ -109,13 +105,6 @@ const formatDate = (value: string | null) => {
 
     <ShelfFlowLayout title="My Borrowings" :breadcrumbs="breadcrumbs">
         <div class="space-y-6">
-            <div v-if="flashSuccess" class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">
-                {{ flashSuccess }}
-            </div>
-            <div v-if="borrowError" class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
-                {{ borrowError }}
-            </div>
-
             <div class="shelf-toolbar flex-row items-center justify-between">
                 <select
                     v-model="statusFilter"

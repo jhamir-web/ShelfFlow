@@ -58,7 +58,7 @@ class NotificationService
         $approvedBorrowings = $user->borrowings()
             ->with('book:id,title')
             ->where('status', Borrowing::STATUS_APPROVED)
-            ->whereNotNull('due_date')
+            ->where('due_date', '<=', $tomorrowEnd)
             ->get(['id', 'user_id', 'book_id', 'due_date']);
 
         foreach ($approvedBorrowings as $borrowing) {

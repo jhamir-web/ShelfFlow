@@ -90,5 +90,10 @@ class BorrowerDashboardTest extends TestCase
                 ->where('stats.outstandingFines', 0)
                 ->has('activeBorrowings', 1)
             );
+
+        $this->assertDatabaseHas('notifications', [
+            'user_id' => $borrower->id,
+            'type' => 'overdue',
+        ]);
     }
 }

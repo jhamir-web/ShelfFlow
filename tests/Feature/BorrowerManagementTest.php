@@ -6,8 +6,11 @@ use App\Models\Book;
 use App\Models\Borrowing;
 use App\Models\Category;
 use App\Models\Fine;
+use App\Models\Notification;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
 class BorrowerManagementTest extends TestCase
@@ -117,6 +120,79 @@ class BorrowerManagementTest extends TestCase
             ->post("/admin/borrowers/{$admin->id}/toggle-status")
             ->assertSessionHasErrors('borrower');
         $this->assertTrue($admin->fresh()->is_active);
+    }
+
+    public function test_admin_can_delete_another_borrower_without_being_logged_out(): void
+    {
+        $admin = $this->createAdmin();
+        $borrower = User::factory()->create();
+
+        $this->actingAs($admin)
+            ->delete("/admin/borrowers/{$borrower->id}")
+            ->assertRedirect('/admin/borrowers')
+            ->assertSessionHas('success', 'Borrower account deleted successfully.');
+
+        $this->assertAuthenticatedAs($admin);
+        $this->assertDatabaseMissing('users', ['id' => $borrower->id]);
+    }
+
+    public function test_admin_can_reset_borrower_password_once_and_borrower_is_required_to_change_it(): void
+    {
+        $admin = $this->createAdmin();
+        $borrower = User::factory()->create();
+        $temporaryPassword = 'Temp-Password-92';
+        $detailsUrl = "/admin/borrowers/{$borrower->id}";
+
+        $this->actingAs($admin)
+            ->from($detailsUrl)
+            ->post("{$detailsUrl}/reset-password", ['temporary_password' => $temporaryPassword])
+            ->assertRedirect($detailsUrl)
+            ->assertSessionHas('temporaryPassword');
+
+        $this->assertNotSame($temporaryPassword, session('temporaryPassword'));
+
+        $borrower->refresh();
+        $this->assertTrue($borrower->must_change_password);
+        $this->assertTrue(Hash::check($temporaryPassword, $borrower->password));
+        $this->assertAuthenticatedAs($admin);
+        $this->assertDatabaseHas('notifications', [
+            'user_id' => $borrower->id,
+            'type' => Notification::TYPE_SECURITY_PASSWORD_RESET,
+            'message' => 'Your password has been reset by the library administrator. Please log in and change your temporary password.',
+        ]);
+        $this->assertDatabaseMissing('notifications', [
+            'user_id' => $borrower->id,
+            'message' => $temporaryPassword,
+        ]);
+
+        $this->get($detailsUrl)
+            ->assertInertia(fn ($page) => $page->where('flash.temporaryPassword', $temporaryPassword));
+        $this->get($detailsUrl)
+            ->assertInertia(fn ($page) => $page->where('flash.temporaryPassword', null));
+
+        $this->post('/logout');
+        $this->post('/login', [
+            'email' => $borrower->email,
+            'password' => $temporaryPassword,
+        ])->assertRedirect('/settings/password');
+        $this->get('/admin/dashboard')->assertRedirect('/settings/password');
+    }
+
+    public function test_admin_can_reset_a_borrower_password_without_entering_a_temporary_password(): void
+    {
+        $admin = $this->createAdmin();
+        $borrower = User::factory()->create();
+
+        $this->actingAs($admin)
+            ->post("/admin/borrowers/{$borrower->id}/reset-password")
+            ->assertRedirect()
+            ->assertSessionHas('temporaryPassword');
+
+        $temporaryPassword = Crypt::decryptString(session('temporaryPassword'));
+        $this->assertIsString($temporaryPassword);
+        $this->assertGreaterThanOrEqual(8, strlen($temporaryPassword));
+        $this->assertTrue(Hash::check($temporaryPassword, $borrower->fresh()->password));
+        $this->assertTrue($borrower->fresh()->must_change_password);
     }
 
     public function test_inactive_borrower_cannot_login_or_access_protected_routes_and_reactivation_restores_access(): void

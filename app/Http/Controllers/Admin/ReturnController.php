@@ -38,6 +38,8 @@ class ReturnController extends Controller
             ->when($search !== '', function ($query) use ($search) {
                 $query->where(function ($q) use ($search) {
                     $q->whereHas('user', fn ($uq) => $uq->where('name', 'like', "%{$search}%")->orWhere('email', 'like', "%{$search}%"))
+                        ->orWhere('borrower_name', 'like', "%{$search}%")
+                        ->orWhere('borrower_email', 'like', "%{$search}%")
                         ->orWhereHas('book', fn ($bq) => $bq->where('title', 'like', "%{$search}%")->orWhere('isbn', 'like', "%{$search}%"));
                 });
             })

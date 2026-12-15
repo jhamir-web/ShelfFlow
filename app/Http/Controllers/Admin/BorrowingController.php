@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Book;
 use App\Models\Borrowing;
 use App\Models\LibrarySetting;
+use App\Models\User;
 use App\Services\NotificationService;
 use App\Services\WorkingDayCalculator;
 use Illuminate\Http\RedirectResponse;
@@ -36,7 +37,9 @@ class BorrowingController extends Controller
                     $q->whereHas('user', function ($uq) use ($search) {
                         $uq->where('name', 'like', "%{$search}%")
                             ->orWhere('email', 'like', "%{$search}%");
-                    })->orWhereHas('book', function ($bq) use ($search) {
+                    })->orWhere('borrower_name', 'like', "%{$search}%")
+                        ->orWhere('borrower_email', 'like', "%{$search}%")
+                        ->orWhereHas('book', function ($bq) use ($search) {
                         $bq->where('title', 'like', "%{$search}%")
                             ->orWhere('isbn', 'like', "%{$search}%");
                     });
@@ -60,18 +63,21 @@ class BorrowingController extends Controller
         $admin = $request->user();
 
         DB::transaction(function () use ($borrowing, $admin, $calculator, $notifications) {
+            $borrower = User::query()
+                ->whereKey($borrowing->user_id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
             $lockedBorrowing = Borrowing::query()
                 ->whereKey($borrowing->id)
                 ->lockForUpdate()
                 ->firstOrFail();
 
-            if ($lockedBorrowing->status !== Borrowing::STATUS_PENDING) {
+            if ($lockedBorrowing->status !== Borrowing::STATUS_PENDING || ! $borrower->is_active) {
                 throw ValidationException::withMessages([
-                    'borrowing' => 'Only pending requests can be approved.',
+                    'borrowing' => 'Only pending requests from active borrowers can be approved.',
                 ]);
             }
-
-            $borrower = $lockedBorrowing->user;
 
             if ($borrower->hasAnyUnpaidCharges()) {
                 throw ValidationException::withMessages([
@@ -109,6 +115,8 @@ class BorrowingController extends Controller
             $issuedAt = now();
             $lockedBorrowing->update([
                 'status' => Borrowing::STATUS_APPROVED,
+                'borrower_name' => $borrower->name,
+                'borrower_email' => $borrower->email,
                 'approved_by' => $admin->id,
                 'borrowed_at' => $issuedAt,
                 'due_date' => $calculator->addWorkingDays($issuedAt, $settings->borrowing_period_days),
@@ -128,24 +136,33 @@ class BorrowingController extends Controller
 
     public function reject(Request $request, Borrowing $borrowing, NotificationService $notifications): RedirectResponse
     {
-        if ($borrowing->status !== Borrowing::STATUS_PENDING) {
-            return back()->withErrors([
-                'borrowing' => 'Only pending requests can be rejected.',
+        DB::transaction(function () use ($borrowing, $request, $notifications) {
+            User::query()->whereKey($borrowing->user_id)->lockForUpdate()->firstOrFail();
+
+            $lockedBorrowing = Borrowing::query()
+                ->whereKey($borrowing->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($lockedBorrowing->status !== Borrowing::STATUS_PENDING) {
+                throw ValidationException::withMessages([
+                    'borrowing' => 'Only pending requests can be rejected.',
+                ]);
+            }
+
+            $lockedBorrowing->update([
+                'status' => Borrowing::STATUS_REJECTED,
+                'approved_by' => $request->user()->id,
             ]);
-        }
 
-        $borrowing->update([
-            'status' => Borrowing::STATUS_REJECTED,
-            'approved_by' => $request->user()->id,
-        ]);
-
-        $bookTitle = $borrowing->book?->title ?? 'requested book';
-        $notifications->notify(
-            $borrowing->user_id,
-            'borrowing_rejected',
-            'Borrowing Request Rejected',
-            "Your request to borrow \"{$bookTitle}\" was rejected."
-        );
+            $bookTitle = $lockedBorrowing->book?->title ?? 'requested book';
+            $notifications->notify(
+                $lockedBorrowing->user_id,
+                'borrowing_rejected',
+                'Borrowing Request Rejected',
+                "Your request to borrow \"{$bookTitle}\" was rejected."
+            );
+        });
 
         return back()->with('success', 'Borrowing request rejected.');
     }
@@ -167,6 +184,8 @@ class BorrowingController extends Controller
             ->when($search !== '', function ($query) use ($search) {
                 $query->where(function ($q) use ($search) {
                     $q->whereHas('user', fn ($uq) => $uq->where('name', 'like', "%{$search}%")->orWhere('email', 'like', "%{$search}%"))
+                        ->orWhere('borrower_name', 'like', "%{$search}%")
+                        ->orWhere('borrower_email', 'like', "%{$search}%")
                         ->orWhereHas('book', fn ($bq) => $bq->where('title', 'like', "%{$search}%")->orWhere('isbn', 'like', "%{$search}%"));
                 });
             })
@@ -178,6 +197,8 @@ class BorrowingController extends Controller
                     'id' => $b->id,
                     'status' => $b->status,
                     'return_status' => $b->return_status,
+                    'borrower_name' => $b->borrower_name,
+                    'borrower_email' => $b->borrower_email,
                     'borrowed_at' => $b->borrowed_at?->toIso8601String(),
                     'due_date' => $b->due_date?->toIso8601String(),
                     'is_overdue' => $b->due_date !== null && $b->due_date->lt($todayStart),

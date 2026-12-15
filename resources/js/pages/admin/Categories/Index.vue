@@ -5,9 +5,9 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import ShelfFlowLayout from '@/layouts/ShelfFlowLayout.vue';
 import { type BreadcrumbItem } from '@/types';
-import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
+import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { FolderTree, LoaderCircle, Pencil, Plus, Search, Trash2, X } from 'lucide-vue-next';
-import { computed, ref } from 'vue';
+import { ref } from 'vue';
 
 interface Category {
     id: number;
@@ -41,10 +41,6 @@ const breadcrumbs: BreadcrumbItem[] = [
     { title: 'Admin', href: route('admin.dashboard') },
     { title: 'Categories' },
 ];
-
-const page = usePage();
-const flashSuccess = computed(() => (page.props.flash as any)?.success as string | undefined);
-const deleteError = computed(() => (page.props.errors as any)?.delete as string | undefined);
 
 const search = ref(props.filters.search ?? '');
 const showFormModal = ref(false);
@@ -130,20 +126,6 @@ const submitDelete = () => {
 
     <ShelfFlowLayout title="Categories" :breadcrumbs="breadcrumbs">
         <div class="space-y-6">
-            <!-- Flash / Error Banners -->
-            <div
-                v-if="flashSuccess"
-                class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800"
-            >
-                {{ flashSuccess }}
-            </div>
-            <div
-                v-if="deleteError"
-                class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700"
-            >
-                {{ deleteError }}
-            </div>
-
             <!-- Toolbar -->
             <div class="shelf-toolbar sm:flex-row sm:items-center sm:justify-between">
                 <form @submit.prevent="applySearch" class="flex w-full max-w-md items-center gap-2">

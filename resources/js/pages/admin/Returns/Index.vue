@@ -5,9 +5,9 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import ShelfFlowLayout from '@/layouts/ShelfFlowLayout.vue';
 import { type BreadcrumbItem } from '@/types';
-import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
+import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { CheckCircle2, LoaderCircle, RotateCcw, Search, X } from 'lucide-vue-next';
-import { computed, ref } from 'vue';
+import { ref } from 'vue';
 
 interface ReturnItem {
     id: number;
@@ -15,11 +15,13 @@ interface ReturnItem {
     return_status: 'none' | 'requested' | 'confirmed';
     due_date: string | null;
     returned_at: string | null;
+    borrower_name: string | null;
+    borrower_email: string | null;
     user: {
         id: number;
         name: string;
         email: string;
-    };
+    } | null;
     book: {
         id: number;
         title: string;
@@ -55,10 +57,6 @@ interface Props {
 const props = defineProps<Props>();
 
 const breadcrumbs: BreadcrumbItem[] = [{ title: 'Admin', href: route('admin.dashboard') }, { title: 'Return Management' }];
-
-const page = usePage();
-const flashSuccess = computed(() => (page.props.flash as any)?.success as string | undefined);
-const returnError = computed(() => (page.props.errors as any)?.return as string | undefined);
 
 const filter = ref(props.filters.filter ?? 'requested');
 const search = ref(props.filters.search ?? '');
@@ -115,13 +113,6 @@ const formatDate = (value: string | null) => {
 
     <ShelfFlowLayout title="Return Management" :breadcrumbs="breadcrumbs">
         <div class="space-y-6">
-            <div v-if="flashSuccess" class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">
-                {{ flashSuccess }}
-            </div>
-            <div v-if="returnError" class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
-                {{ returnError }}
-            </div>
-
             <div class="shelf-toolbar sm:flex-row sm:items-center">
                 <form @submit.prevent="applyFilters" class="flex flex-1 flex-wrap items-center gap-2.5">
                     <div class="relative min-w-[220px] flex-1">
@@ -169,8 +160,8 @@ const formatDate = (value: string | null) => {
                         <tbody class="divide-y divide-slate-200">
                             <tr v-for="item in borrowings.data" :key="item.id" class="hover:bg-slate-50/70">
                                 <td class="px-6 py-4">
-                                    <p class="font-medium text-[#0F172A]">{{ item.user.name }}</p>
-                                    <p class="text-xs text-slate-500">{{ item.user.email }}</p>
+                                    <p class="font-medium text-[#0F172A]">{{ item.user?.name ?? item.borrower_name ?? 'Deleted borrower' }}</p>
+                                    <p class="text-xs text-slate-500">{{ item.user?.email ?? item.borrower_email ?? 'Account deleted' }}</p>
                                 </td>
                                 <td class="px-6 py-4">
                                     <p class="font-medium text-[#0F172A]">{{ item.book.title }}</p>
@@ -247,7 +238,7 @@ const formatDate = (value: string | null) => {
                 <div class="mb-4 flex items-center justify-between">
                     <div>
                         <h2 class="text-lg font-semibold text-[#0F172A]">Inspect & Confirm Return</h2>
-                        <p class="text-xs text-slate-500">{{ inspectingItem.book.title }} • {{ inspectingItem.user.name }}</p>
+                        <p class="text-xs text-slate-500">{{ inspectingItem.book.title }} • {{ inspectingItem.user?.name ?? inspectingItem.borrower_name ?? 'Deleted borrower' }}</p>
                     </div>
                     <button type="button" @click="inspectingItem = null" class="rounded-lg p-1 text-slate-400 hover:bg-slate-100">
                         <X class="h-5 w-5" />

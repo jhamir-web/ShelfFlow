@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import ShelfFlowLayout from '@/layouts/ShelfFlowLayout.vue';
-import { type BreadcrumbItem } from '@/types';
-import { Head, Link, useForm } from '@inertiajs/vue3';
-import { ArrowLeft, LoaderCircle } from 'lucide-vue-next';
-import { ref } from 'vue';
+import { type BreadcrumbItem, type SharedData } from '@/types';
+import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
+import { ArrowLeft, LoaderCircle, KeyRound, Trash2 } from 'lucide-vue-next';
+import { computed, ref } from 'vue';
+import InputError from '@/components/InputError.vue';
 
 interface Props {
     borrower: {
@@ -50,25 +53,54 @@ const props = defineProps<Props>();
 const breadcrumbs: BreadcrumbItem[] = [
     { title: 'Admin', href: route('admin.dashboard') },
     { title: 'Borrowers', href: route('admin.borrowers.index') },
-    { title: props.borrower.name },
+    { title: props.borrower.name, href: route('admin.borrowers.show', { borrower: props.borrower.id }) },
 ];
 
 const showDeactivateModal = ref(false);
+const showResetModal = ref(false);
+const showDeleteModal = ref(false);
+const showTemporaryPassword = ref(false);
+const generatePassword = ref(true);
 const toggleForm = useForm({});
+const resetForm = useForm({ temporary_password: '' });
+const deleteForm = useForm({});
+const page = usePage<SharedData>();
+const temporaryPassword = computed(() => page.props.flash.temporaryPassword ?? '');
 
 const handleStatusClick = () => {
     if (props.borrower.is_active) {
         showDeactivateModal.value = true;
     } else {
-        toggleForm.post(route('admin.borrowers.toggle-status', props.borrower.id), { preserveScroll: true });
+        toggleForm.post(route('admin.borrowers.toggle-status', { borrower: props.borrower.id }), { preserveScroll: true });
     }
 };
 
 const confirmDeactivate = () => {
-    toggleForm.post(route('admin.borrowers.toggle-status', props.borrower.id), {
+    toggleForm.post(route('admin.borrowers.toggle-status', { borrower: props.borrower.id }), {
         preserveScroll: true,
         onSuccess: () => {
             showDeactivateModal.value = false;
+        },
+    });
+};
+
+const resetPassword = () => {
+    resetForm.transform((data) => ({
+        temporary_password: generatePassword.value ? '' : data.temporary_password,
+    })).post(route('admin.borrowers.reset-password', { borrower: props.borrower.id }), {
+        preserveScroll: true,
+        onSuccess: () => {
+            showResetModal.value = false;
+            showTemporaryPassword.value = true;
+            resetForm.reset();
+        },
+    });
+};
+
+const deleteBorrower = () => {
+    deleteForm.delete(route('admin.borrowers.destroy', { borrower: props.borrower.id }), {
+        onSuccess: () => {
+            showDeleteModal.value = false;
         },
     });
 };
@@ -111,6 +143,20 @@ const confirmDeactivate = () => {
                         :class="borrower.is_active ? 'bg-red-600 text-white hover:bg-red-700' : 'bg-emerald-600 text-white hover:bg-emerald-700'"
                     >
                         {{ borrower.is_active ? 'Deactivate Account' : 'Activate Account' }}
+                    </Button>
+                    <Button type="button" size="sm" variant="outline" @click="showResetModal = true">
+                        <KeyRound class="mr-1.5 h-3.5 w-3.5" />
+                        Reset Password
+                    </Button>
+                    <Button
+                        type="button"
+                        size="sm"
+                        variant="destructive"
+                        :disabled="deleteForm.processing"
+                        @click="showDeleteModal = true"
+                    >
+                        <Trash2 class="mr-1.5 h-3.5 w-3.5" />
+                        Delete Account
                     </Button>
                 </div>
             </div>
@@ -191,6 +237,66 @@ const confirmDeactivate = () => {
                     </Button>
                 </div>
             </div>
+            </div>
+        </Transition>
+
+        <Transition name="shelf-modal">
+            <div v-if="showResetModal" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
+                <form class="shelf-modal-panel w-full max-w-md rounded-xl border border-slate-200 bg-white p-5 shadow-xl" @submit.prevent="resetPassword">
+                    <h2 class="text-lg font-semibold text-[#0F172A]">Reset borrower password</h2>
+                    <p class="mt-2 text-sm text-slate-600">
+                        Reset the password for <strong>{{ borrower.name }}</strong> ({{ borrower.email }}). They must change it after their next login.
+                    </p>
+                    <label class="mt-5 flex items-center gap-2 text-sm text-slate-700">
+                        <input v-model="generatePassword" type="checkbox" class="rounded border-slate-300 text-blue-600 focus:ring-blue-500" />
+                        Generate a secure temporary password
+                    </label>
+                    <div v-if="!generatePassword" class="mt-4 grid gap-2">
+                        <Label for="temporary_password">Temporary password</Label>
+                        <Input id="temporary_password" v-model="resetForm.temporary_password" type="password" autocomplete="new-password" />
+                        <InputError :message="resetForm.errors.temporary_password" />
+                    </div>
+                    <div class="mt-6 flex justify-end gap-2">
+                        <Button type="button" variant="outline" :disabled="resetForm.processing" @click="showResetModal = false">Cancel</Button>
+                        <Button type="submit" :disabled="resetForm.processing">
+                            <LoaderCircle v-if="resetForm.processing" class="mr-2 h-4 w-4 animate-spin" />
+                            Reset password
+                        </Button>
+                    </div>
+                </form>
+            </div>
+        </Transition>
+
+        <Transition name="shelf-modal">
+            <div v-if="showTemporaryPassword" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
+                <div class="shelf-modal-panel w-full max-w-md rounded-xl border border-slate-200 bg-white p-5 shadow-xl">
+                    <h2 class="text-lg font-semibold text-[#0F172A]">Temporary password</h2>
+                    <p class="mt-2 text-sm text-slate-600">
+                        Share this password securely with {{ borrower.name }}. It will not be shown again, and the borrower must change it after login.
+                    </p>
+                    <code class="mt-4 block break-all rounded-lg bg-slate-100 p-3 text-sm text-slate-900">{{ temporaryPassword }}</code>
+                    <div class="mt-6 flex justify-end">
+                        <Button type="button" @click="showTemporaryPassword = false">Done</Button>
+                    </div>
+                </div>
+            </div>
+        </Transition>
+
+        <Transition name="shelf-modal">
+            <div v-if="showDeleteModal" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
+                <div class="shelf-modal-panel w-full max-w-md rounded-xl border border-slate-200 bg-white p-5 shadow-xl">
+                    <h2 class="text-lg font-semibold text-[#0F172A]">Delete borrower account</h2>
+                    <p class="mt-2 text-sm text-slate-600">
+                        Permanently delete <strong>{{ borrower.name }}</strong> ({{ borrower.email }})? Active borrowings must first be resolved. Historical borrowing and financial records will be retained.
+                    </p>
+                    <div class="mt-6 flex justify-end gap-2">
+                        <Button type="button" variant="outline" :disabled="deleteForm.processing" @click="showDeleteModal = false">Cancel</Button>
+                        <Button type="button" variant="destructive" :disabled="deleteForm.processing" @click="deleteBorrower">
+                            <LoaderCircle v-if="deleteForm.processing" class="mr-2 h-4 w-4 animate-spin" />
+                            Delete borrower
+                        </Button>
+                    </div>
+                </div>
             </div>
         </Transition>
     </ShelfFlowLayout>
