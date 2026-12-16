@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import StatusBadge from '@/components/StatusBadge.vue';
 import ShelfFlowLayout from '@/layouts/ShelfFlowLayout.vue';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link, router } from '@inertiajs/vue3';
@@ -43,19 +44,12 @@ interface Props {
 
 const props = defineProps<Props>();
 
-const breadcrumbs: BreadcrumbItem[] = [
-    { title: 'Borrower', href: route('borrower.dashboard') },
-    { title: 'My Fines' },
-];
+const breadcrumbs: BreadcrumbItem[] = [{ title: 'Borrower', href: route('borrower.dashboard') }, { title: 'My Fines' }];
 
 const statusFilter = ref(props.filters.status ?? '');
 
 const applyFilter = () => {
-    router.get(
-        route('borrower.fines.index'),
-        { status: statusFilter.value || undefined },
-        { preserveState: true, replace: true },
-    );
+    router.get(route('borrower.fines.index'), { status: statusFilter.value || undefined }, { preserveState: true, replace: true });
 };
 
 const formatDate = (value: string | null) => {
@@ -120,18 +114,9 @@ const formatDate = (value: string | null) => {
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-700">
                                     {{ fine.overdue_days }} working {{ fine.overdue_days === 1 ? 'day' : 'days' }}
                                 </td>
-                                <td class="whitespace-nowrap px-6 py-4 font-semibold text-[#0F172A]">
-                                    ₱{{ fine.amount }}
-                                </td>
+                                <td class="whitespace-nowrap px-6 py-4 font-semibold text-[#0F172A]">₱{{ fine.amount }}</td>
                                 <td class="whitespace-nowrap px-6 py-4">
-                                    <span
-                                        :class="[
-                                            'inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium capitalize',
-                                            fine.status === 'unpaid' ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-700',
-                                        ]"
-                                    >
-                                        {{ fine.status }}
-                                    </span>
+                                    <StatusBadge :status="fine.status" />
                                 </td>
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">
                                     {{ formatDate(fine.paid_at) }}
@@ -141,7 +126,10 @@ const formatDate = (value: string | null) => {
                     </table>
                 </div>
 
-                <div v-if="fines.links.length > 3" class="flex flex-wrap items-center justify-end gap-1 border-t border-slate-200 bg-slate-50/60 px-6 py-3.5">
+                <div
+                    v-if="fines.links.length > 3"
+                    class="flex flex-wrap items-center justify-end gap-1 border-t border-slate-200 bg-slate-50/60 px-6 py-3.5"
+                >
                     <template v-for="link in fines.links" :key="link.label">
                         <Link
                             v-if="link.url"

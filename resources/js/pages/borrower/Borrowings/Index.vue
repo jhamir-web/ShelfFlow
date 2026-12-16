@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import StatusBadge from '@/components/StatusBadge.vue';
 import { Button } from '@/components/ui/button';
 import { useBorrowingRealtime } from '@/composables/useBorrowingRealtime';
 import ShelfFlowLayout from '@/layouts/ShelfFlowLayout.vue';
@@ -73,19 +74,6 @@ const requestReturn = (borrowing: Borrowing) => {
     });
 };
 
-const statusBadge = (status: string) => {
-    switch (status) {
-        case 'pending':
-            return 'bg-amber-50 text-amber-700';
-        case 'approved':
-            return 'bg-emerald-50 text-emerald-700';
-        case 'rejected':
-            return 'bg-red-50 text-red-700';
-        default:
-            return 'bg-slate-100 text-slate-700';
-    }
-};
-
 const formatDate = (value: string | null) => {
     if (!value) return '—';
     return new Date(value).toLocaleDateString('en-US', {
@@ -148,20 +136,14 @@ const formatDate = (value: string | null) => {
                                 </td>
                                 <td class="whitespace-nowrap px-6 py-4">
                                     <div class="flex flex-col gap-1">
-                                        <span
-                                            :class="[
-                                                'inline-flex w-fit rounded-full px-2.5 py-0.5 text-xs font-medium capitalize',
-                                                statusBadge(item.status),
-                                            ]"
-                                        >
-                                            {{ item.status }}
-                                        </span>
+                                        <StatusBadge :status="item.status" />
                                         <span v-if="item.return_status === 'requested'" class="text-xs font-medium text-blue-600">
                                             Return requested
                                         </span>
-                                        <span v-if="item.fine" class="text-xs font-medium text-red-600">
-                                            Fine: ₱{{ item.fine.amount }} ({{ item.fine.status }})
-                                        </span>
+                                        <div v-if="item.fine" class="flex items-center gap-2 text-xs">
+                                            <span class="font-medium text-red-600">Fine: ₱{{ item.fine.amount }}</span>
+                                            <StatusBadge :status="item.fine.status" />
+                                        </div>
                                     </div>
                                 </td>
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">

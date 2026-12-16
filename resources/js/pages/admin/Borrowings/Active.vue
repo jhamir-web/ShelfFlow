@@ -1,12 +1,13 @@
 <script setup lang="ts">
+import StatusBadge from '@/components/StatusBadge.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { useDebouncedInertiaSearch } from '@/composables/useDebouncedInertiaSearch';
 import ShelfFlowLayout from '@/layouts/ShelfFlowLayout.vue';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link, router } from '@inertiajs/vue3';
 import { BookMarked, LoaderCircle, RotateCcw, Search } from 'lucide-vue-next';
 import { ref, watch } from 'vue';
-import { useDebouncedInertiaSearch } from '@/composables/useDebouncedInertiaSearch';
 
 interface ActiveBorrowing {
     id: number;
@@ -121,9 +122,7 @@ const formatDate = (value: string | null) => {
                     Return Management
                 </Link>
             </div>
-            <p v-if="searchFailed" role="alert" class="text-sm text-red-600">
-                Could not load active borrowings. Please try again.
-            </p>
+            <p v-if="searchFailed" role="alert" class="text-sm text-red-600">Could not load active borrowings. Please try again.</p>
 
             <div class="shelf-table-shell">
                 <div v-if="borrowings.data.length === 0" class="flex flex-col items-center justify-center px-6 py-16 text-center">
@@ -142,7 +141,9 @@ const formatDate = (value: string | null) => {
                             <div class="grid min-w-0 gap-4 sm:grid-cols-2">
                                 <div class="min-w-0">
                                     <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Borrower</p>
-                                    <p class="mt-1 break-words text-sm font-medium text-[#0F172A]">{{ item.user?.name ?? item.borrower_name ?? 'Deleted borrower' }}</p>
+                                    <p class="mt-1 break-words text-sm font-medium text-[#0F172A]">
+                                        {{ item.user?.name ?? item.borrower_name ?? 'Deleted borrower' }}
+                                    </p>
                                     <p class="break-all text-xs text-slate-500">{{ item.user?.email ?? item.borrower_email ?? 'Account deleted' }}</p>
                                 </div>
 
@@ -167,20 +168,11 @@ const formatDate = (value: string | null) => {
                             <div class="flex flex-wrap items-end justify-between gap-3 border-t border-slate-100 pt-3">
                                 <div>
                                     <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Borrowing status</p>
-                                    <p class="mt-1 text-sm font-medium capitalize text-[#0F172A]">
-                                        {{ item.status === 'approved' ? 'Active' : item.status }}
-                                    </p>
+                                    <StatusBadge :status="item.status === 'approved' ? 'active' : item.status" />
                                 </div>
                                 <div>
                                     <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Due status</p>
-                                    <span
-                                        :class="[
-                                            'mt-1 inline-flex rounded-full px-2.5 py-1 text-xs font-medium',
-                                            item.is_overdue ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-700',
-                                        ]"
-                                    >
-                                        {{ item.is_overdue ? 'Overdue' : 'On Time' }}
-                                    </span>
+                                    <StatusBadge :status="item.is_overdue ? 'overdue' : 'on_time'" :label="item.is_overdue ? 'Overdue' : 'On Time'" />
                                 </div>
                             </div>
                         </article>
@@ -210,14 +202,10 @@ const formatDate = (value: string | null) => {
                                     <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ formatDate(item.borrowed_at) }}</td>
                                     <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ formatDate(item.due_date) }}</td>
                                     <td class="whitespace-nowrap px-6 py-4">
-                                        <span
-                                            :class="[
-                                                'inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium',
-                                                item.is_overdue ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-700',
-                                            ]"
-                                        >
-                                            {{ item.is_overdue ? 'Overdue' : 'On Time' }}
-                                        </span>
+                                        <StatusBadge
+                                            :status="item.is_overdue ? 'overdue' : 'on_time'"
+                                            :label="item.is_overdue ? 'Overdue' : 'On Time'"
+                                        />
                                     </td>
                                 </tr>
                             </tbody>

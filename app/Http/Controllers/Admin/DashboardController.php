@@ -16,20 +16,31 @@ class DashboardController extends Controller
     public function index(): Response
     {
         $todayStart = now('Asia/Manila')->startOfDay();
+        $borrowingStats = Borrowing::query()
+            ->selectRaw(
+                'SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) AS currentlyBorrowed,
+                SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) AS pendingBorrowRequests,
+                SUM(CASE WHEN status = ? AND return_status = ? THEN 1 ELSE 0 END) AS pendingReturnRequests,
+                SUM(CASE WHEN status = ? AND due_date IS NOT NULL AND due_date < ? THEN 1 ELSE 0 END) AS overdueBorrowings',
+                [
+                    Borrowing::STATUS_APPROVED,
+                    Borrowing::STATUS_PENDING,
+                    Borrowing::STATUS_APPROVED,
+                    Borrowing::RETURN_REQUESTED,
+                    Borrowing::STATUS_APPROVED,
+                    $todayStart,
+                ]
+            )
+            ->first();
 
         $stats = [
             'totalBorrowers' => User::where('role', User::ROLE_BORROWER)->count(),
             'totalBooks' => Book::count(),
             'availableCopies' => (int) Book::sum('available_copies'),
-            'currentlyBorrowed' => Borrowing::where('status', Borrowing::STATUS_APPROVED)->count(),
-            'pendingBorrowRequests' => Borrowing::where('status', Borrowing::STATUS_PENDING)->count(),
-            'pendingReturnRequests' => Borrowing::where('status', Borrowing::STATUS_APPROVED)
-                ->where('return_status', Borrowing::RETURN_REQUESTED)
-                ->count(),
-            'overdueBorrowings' => Borrowing::where('status', Borrowing::STATUS_APPROVED)
-                ->whereNotNull('due_date')
-                ->where('due_date', '<', $todayStart)
-                ->count(),
+            'currentlyBorrowed' => (int) $borrowingStats->currentlyBorrowed,
+            'pendingBorrowRequests' => (int) $borrowingStats->pendingBorrowRequests,
+            'pendingReturnRequests' => (int) $borrowingStats->pendingReturnRequests,
+            'overdueBorrowings' => (int) $borrowingStats->overdueBorrowings,
             'outstandingFines' => (float) Fine::where('status', Fine::STATUS_UNPAID)->sum('amount'),
         ];
 

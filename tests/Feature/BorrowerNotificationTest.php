@@ -8,6 +8,8 @@ use App\Models\Category;
 use App\Models\Notification;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class BorrowerNotificationTest extends TestCase
@@ -25,6 +27,8 @@ class BorrowerNotificationTest extends TestCase
 
     public function test_notifications_are_created_for_borrowing_and_return_events(): void
     {
+        Storage::fake('local');
+
         $admin = $this->createAdmin();
         $borrower = User::factory()->create();
         $category = Category::create(['name' => 'General']);
@@ -64,6 +68,10 @@ class BorrowerNotificationTest extends TestCase
                 'condition' => 'damaged',
                 'penalty_amount' => 100,
                 'reason' => 'Bent pages',
+                'photos' => [UploadedFile::fake()->createWithContent(
+                    'damage.png',
+                    base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=')
+                )],
             ])
             ->assertRedirect();
 

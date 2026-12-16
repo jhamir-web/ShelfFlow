@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import BookCoverThumbnail from '@/components/BookCoverThumbnail.vue';
+import StatusBadge from '@/components/StatusBadge.vue';
 import { useBorrowingRealtime } from '@/composables/useBorrowingRealtime';
 import ShelfFlowLayout from '@/layouts/ShelfFlowLayout.vue';
 import { type BreadcrumbItem } from '@/types';
@@ -200,9 +201,7 @@ const formatDate = (value: string | null) => {
                                     {{ formatDate(tx.requested_at) }}
                                 </p>
                             </div>
-                            <span class="shrink-0 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium capitalize text-slate-700">
-                                {{ tx.status }}
-                            </span>
+                            <StatusBadge :status="tx.status" />
                         </div>
                     </div>
                 </div>

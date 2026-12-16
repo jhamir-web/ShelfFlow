@@ -5,9 +5,12 @@ namespace Tests\Feature;
 use App\Models\Book;
 use App\Models\BookCharge;
 use App\Models\Borrowing;
+use App\Models\BorrowingInspectionImage;
 use App\Models\Category;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class BookChargeTest extends TestCase
@@ -63,6 +66,8 @@ class BookChargeTest extends TestCase
 
     public function test_damaged_and_lost_returns_do_not_restore_copy_and_create_charges(): void
     {
+        Storage::fake('local');
+
         $admin = $this->createAdmin();
         $borrower = User::factory()->create();
         $book1 = $this->createBook(2, 1);
@@ -92,10 +97,23 @@ class BookChargeTest extends TestCase
                 'condition' => 'damaged',
                 'penalty_amount' => 150,
                 'reason' => 'Water damaged pages',
+                'photos' => [UploadedFile::fake()->createWithContent(
+                    'damage.png',
+                    base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=')
+                )],
             ])
             ->assertRedirect();
 
         $this->assertSame(1, $book1->fresh()->available_copies);
+        $image = BorrowingInspectionImage::where('borrowing_id', $b1->id)->firstOrFail();
+        Storage::disk('local')->assertExists($image->path);
+        $imageUrl = route('borrowings.inspection-images.show', $image);
+        $this->actingAs($admin)->get($imageUrl)->assertOk();
+        $this->actingAs($borrower)->get($imageUrl)->assertOk();
+        $this->actingAs(User::factory()->create())->get($imageUrl)->assertForbidden();
+        $this->actingAs($admin)
+            ->get('/admin/returns?filter=confirmed')
+            ->assertInertia(fn ($page) => $page->where('borrowings.data.0.inspection_image_urls.0', $imageUrl));
         $this->assertDatabaseHas('book_charges', [
             'borrowing_id' => $b1->id,
             'charge_type' => BookCharge::TYPE_DAMAGE,
@@ -109,6 +127,10 @@ class BookChargeTest extends TestCase
                 'condition' => 'damaged',
                 'penalty_amount' => 150,
                 'reason' => 'Water damaged pages',
+                'photos' => [UploadedFile::fake()->createWithContent(
+                    'damage.png',
+                    base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=')
+                )],
             ])
             ->assertSessionHasErrors('return');
         $this->assertDatabaseCount('book_charges', 1);
@@ -129,6 +151,53 @@ class BookChargeTest extends TestCase
             'amount' => 500.00,
             'status' => BookCharge::STATUS_UNPAID,
         ]);
+    }
+
+    public function test_damaged_returns_require_valid_photos_but_good_returns_do_not(): void
+    {
+        Storage::fake('local');
+
+        $admin = $this->createAdmin();
+        $borrower = User::factory()->create();
+        $damagedBook = $this->createBook(2, 1);
+        $goodBook = $this->createBook(2, 1);
+        $damagedBorrowing = Borrowing::create([
+            'user_id' => $borrower->id,
+            'book_id' => $damagedBook->id,
+            'status' => Borrowing::STATUS_APPROVED,
+            'requested_at' => now(),
+        ]);
+        $goodBorrowing = Borrowing::create([
+            'user_id' => $borrower->id,
+            'book_id' => $goodBook->id,
+            'status' => Borrowing::STATUS_APPROVED,
+            'requested_at' => now(),
+        ]);
+
+        $this->actingAs($admin)
+            ->post("/admin/returns/{$damagedBorrowing->id}/confirm", [
+                'condition' => 'damaged',
+                'penalty_amount' => 50,
+                'reason' => 'Scratched cover',
+            ])
+            ->assertSessionHasErrors('photos');
+
+        $this->actingAs($admin)
+            ->post("/admin/returns/{$damagedBorrowing->id}/confirm", [
+                'condition' => 'damaged',
+                'penalty_amount' => 50,
+                'reason' => 'Scratched cover',
+                'photos' => [UploadedFile::fake()->create('notes.txt', 10, 'text/plain')],
+            ])
+            ->assertSessionHasErrors('photos.0');
+
+        $this->actingAs($admin)
+            ->post("/admin/returns/{$goodBorrowing->id}/confirm", ['condition' => 'good'])
+            ->assertRedirect();
+
+        $this->assertSame(Borrowing::STATUS_APPROVED, $damagedBorrowing->fresh()->status);
+        $this->assertSame(Borrowing::STATUS_RETURNED, $goodBorrowing->fresh()->status);
+        $this->assertDatabaseCount('borrowing_inspection_images', 0);
     }
 
     public function test_unpaid_charge_blocks_borrowing_and_payment_restores_eligibility(): void
@@ -182,15 +251,34 @@ class BookChargeTest extends TestCase
 
         // Admin records payment
         $this->actingAs($admin)
-            ->post("/admin/charges/{$charge->id}/pay")
+            ->post("/admin/charges/{$charge->id}/pay", ['payment_reference' => 'Cash receipt 842'])
             ->assertRedirect();
 
         $this->assertSame(BookCharge::STATUS_PAID, $charge->fresh()->status);
+        $this->assertDatabaseHas('book_charge_payments', [
+            'charge_id' => $charge->id,
+            'user_id' => $borrower->id,
+            'payment_reference' => 'Cash receipt 842',
+            'amount' => '200.00',
+        ]);
+        $payment = $charge->fresh()->payment;
+        $this->assertMatchesRegularExpression('/^SF-\d{8}-\d{6}$/', $payment->receipt_number);
+
+        $this->actingAs($admin)
+            ->get("/admin/charges/{$charge->id}/receipt")
+            ->assertOk()
+            ->assertSee($payment->receipt_number);
+        $pdf = $this->actingAs($admin)->get("/admin/charges/{$charge->id}/receipt/download");
+        $pdf->assertOk()->assertHeader('content-type', 'application/pdf');
+        $this->assertStringStartsWith('%PDF', $pdf->getContent());
+        $this->actingAs($borrower)->get("/borrower/charges/{$charge->id}/receipt")->assertOk();
+        $this->actingAs($otherBorrower)->get("/borrower/charges/{$charge->id}/receipt")->assertForbidden();
 
         // Cannot pay twice
         $this->actingAs($admin)
             ->post("/admin/charges/{$charge->id}/pay")
             ->assertSessionHasErrors('charge');
+        $this->assertDatabaseCount('book_charge_payments', 1);
 
         // Borrowing eligibility restored
         $this->actingAs($borrower)

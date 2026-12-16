@@ -16,7 +16,11 @@ class BookChargeController extends Controller
         $status = (string) $request->query('status', '');
 
         $charges = $user->bookCharges()
-            ->with(['book:id,title,author,isbn'])
+            ->select(['id', 'user_id', 'book_id', 'charge_type', 'amount', 'reason', 'status', 'paid_at'])
+            ->with([
+                'book:id,title,author,isbn',
+                'payment:id,charge_id,receipt_number,paid_at,payment_reference',
+            ])
             ->when($status !== '', fn ($q) => $q->where('status', $status))
             ->latest()
             ->paginate(10)
@@ -35,4 +39,3 @@ class BookChargeController extends Controller
         ]);
     }
 }
-

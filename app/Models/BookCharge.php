@@ -4,13 +4,16 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class BookCharge extends Model
 {
     public const TYPE_DAMAGE = 'damage';
+
     public const TYPE_LOST = 'lost';
 
     public const STATUS_UNPAID = 'unpaid';
+
     public const STATUS_PAID = 'paid';
 
     protected $fillable = [
@@ -58,5 +61,10 @@ class BookCharge extends Model
     public function paidBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'paid_by');
+    }
+
+    public function payment(): HasOne
+    {
+        return $this->hasOne(BookChargePayment::class, 'charge_id');
     }
 }

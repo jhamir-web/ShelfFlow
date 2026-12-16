@@ -1,11 +1,13 @@
 <script setup lang="ts">
+import InputError from '@/components/InputError.vue';
+import StatusBadge from '@/components/StatusBadge.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useDebouncedInertiaSearch } from '@/composables/useDebouncedInertiaSearch';
 import ShelfFlowLayout from '@/layouts/ShelfFlowLayout.vue';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
-import { Check, LoaderCircle, Receipt, Search } from 'lucide-vue-next';
+import { Check, LoaderCircle, Receipt, Search, X } from 'lucide-vue-next';
 import { ref, watch } from 'vue';
 
 interface ChargeItem {
@@ -15,6 +17,7 @@ interface ChargeItem {
     reason: string;
     status: 'unpaid' | 'paid';
     paid_at: string | null;
+    payment: { receipt_number: string; paid_at: string } | null;
     user: { id: number; name: string; email: string } | null;
     borrowing: { borrower_name: string | null; borrower_email: string | null } | null;
     book: { id: number; title: string; isbn: string };
@@ -48,7 +51,9 @@ const breadcrumbs: BreadcrumbItem[] = [{ title: 'Admin', href: route('admin.dash
 const status = ref(props.filters.status ?? '');
 const search = ref(props.filters.search ?? '');
 const { isLoading: isSearching, hasError: searchFailed, visit: scheduleSearch } = useDebouncedInertiaSearch();
-const payForm = useForm({});
+const payForm = useForm({ payment_reference: '' });
+const selectedCharge = ref<ChargeItem | null>(null);
+const paymentDateLabel = ref('');
 
 const applyFilters = (delay = 0) => {
     scheduleSearch(
@@ -73,8 +78,22 @@ const applyFilters = (delay = 0) => {
 
 watch(search, () => applyFilters(300), { flush: 'sync' });
 
-const markPaid = (id: number) => {
-    payForm.post(route('admin.charges.pay', id), { preserveScroll: true });
+const openPaymentConfirmation = (charge: ChargeItem) => {
+    selectedCharge.value = charge;
+    paymentDateLabel.value = new Date().toLocaleString();
+    payForm.reset();
+    payForm.clearErrors();
+};
+
+const confirmPaymentReceived = () => {
+    if (!selectedCharge.value) return;
+
+    payForm.post(route('admin.charges.pay', selectedCharge.value.id), {
+        preserveScroll: true,
+        onSuccess: () => {
+            selectedCharge.value = null;
+        },
+    });
 };
 
 const formatDate = (value: string | null) => {
@@ -131,9 +150,7 @@ const formatDate = (value: string | null) => {
                     <Button type="submit" variant="outline" class="h-10 rounded-lg border-slate-300 text-slate-700"> Filter </Button>
                 </form>
             </div>
-            <p v-if="searchFailed" role="alert" class="text-sm text-red-600">
-                Could not load charges. Please try again.
-            </p>
+            <p v-if="searchFailed" role="alert" class="text-sm text-red-600">Could not load charges. Please try again.</p>
 
             <div class="shelf-table-shell">
                 <div v-if="charges.data.length === 0" class="flex flex-col items-center justify-center px-6 py-16 text-center">
@@ -157,8 +174,12 @@ const formatDate = (value: string | null) => {
                         <tbody class="divide-y divide-slate-200">
                             <tr v-for="charge in charges.data" :key="charge.id" class="hover:bg-slate-50/70">
                                 <td class="px-6 py-4">
-                                    <p class="font-medium text-[#0F172A]">{{ charge.user?.name ?? charge.borrowing?.borrower_name ?? 'Deleted borrower' }}</p>
-                                    <p class="text-xs text-slate-500">{{ charge.user?.email ?? charge.borrowing?.borrower_email ?? 'Account deleted' }}</p>
+                                    <p class="font-medium text-[#0F172A]">
+                                        {{ charge.user?.name ?? charge.borrowing?.borrower_name ?? 'Deleted borrower' }}
+                                    </p>
+                                    <p class="text-xs text-slate-500">
+                                        {{ charge.user?.email ?? charge.borrowing?.borrower_email ?? 'Account deleted' }}
+                                    </p>
                                 </td>
                                 <td class="px-6 py-4">
                                     <p class="font-medium text-[#0F172A]">{{ charge.book.title }}</p>
@@ -172,14 +193,7 @@ const formatDate = (value: string | null) => {
                                 </td>
                                 <td class="whitespace-nowrap px-6 py-4 font-semibold text-[#0F172A]">₱{{ charge.amount }}</td>
                                 <td class="whitespace-nowrap px-6 py-4">
-                                    <span
-                                        :class="[
-                                            'inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium capitalize',
-                                            charge.status === 'unpaid' ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-700',
-                                        ]"
-                                    >
-                                        {{ charge.status }}
-                                    </span>
+                                    <StatusBadge :status="charge.status" />
                                 </td>
                                 <td class="whitespace-nowrap px-6 py-4 text-right">
                                     <Button
@@ -187,13 +201,20 @@ const formatDate = (value: string | null) => {
                                         type="button"
                                         size="sm"
                                         :disabled="payForm.processing"
-                                        @click="markPaid(charge.id)"
+                                        @click="openPaymentConfirmation(charge)"
                                         class="h-8 rounded-lg bg-[#2563EB] px-3 text-xs text-white hover:bg-[#1D4ED8]"
                                     >
                                         <Check class="mr-1.5 h-3.5 w-3.5" />
                                         Record Payment
                                     </Button>
-                                    <span v-else class="text-xs text-slate-400"> Paid {{ formatDate(charge.paid_at) }} </span>
+                                    <a
+                                        v-else-if="charge.payment"
+                                        :href="route('admin.charges.receipt', charge.id)"
+                                        class="text-xs font-medium text-[#2563EB] hover:underline"
+                                    >
+                                        View receipt · Paid {{ formatDate(charge.paid_at) }}
+                                    </a>
+                                    <span v-else class="text-xs text-slate-400">Paid {{ formatDate(charge.paid_at) }}</span>
                                 </td>
                             </tr>
                         </tbody>
@@ -221,5 +242,67 @@ const formatDate = (value: string | null) => {
                 </div>
             </div>
         </div>
+
+        <Transition name="shelf-modal">
+            <div
+                v-if="selectedCharge"
+                class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4"
+                @click.self="selectedCharge = null"
+            >
+                <div class="shelf-modal-panel w-full max-w-lg rounded-xl bg-white p-6 shadow-xl">
+                    <div class="mb-5 flex items-start justify-between gap-4">
+                        <div>
+                            <h2 class="text-lg font-semibold text-[#0F172A]">Confirm payment received</h2>
+                            <p class="mt-1 text-sm text-slate-500">Review the payment before recording it.</p>
+                        </div>
+                        <button type="button" aria-label="Close payment dialog" @click="selectedCharge = null">
+                            <X class="h-5 w-5 text-slate-400" />
+                        </button>
+                    </div>
+
+                    <dl class="grid grid-cols-2 gap-x-4 gap-y-3 rounded-lg bg-slate-50 p-4 text-sm">
+                        <dt class="text-slate-500">Borrower</dt>
+                        <dd class="text-right font-medium text-[#0F172A]">
+                            {{ selectedCharge.user?.name ?? selectedCharge.borrowing?.borrower_name ?? 'Deleted borrower' }}
+                        </dd>
+                        <dt class="text-slate-500">Book</dt>
+                        <dd class="text-right font-medium text-[#0F172A]">{{ selectedCharge.book.title }}</dd>
+                        <dt class="text-slate-500">Charge description</dt>
+                        <dd class="text-right text-[#0F172A]">{{ selectedCharge.reason }}</dd>
+                        <dt class="text-slate-500">Total due</dt>
+                        <dd class="text-right font-medium text-[#0F172A]">₱{{ selectedCharge.amount }}</dd>
+                        <dt class="text-slate-500">Payment received</dt>
+                        <dd class="text-right font-semibold text-emerald-700">₱{{ selectedCharge.amount }}</dd>
+                        <dt class="text-slate-500">Payment date</dt>
+                        <dd class="text-right text-[#0F172A]">{{ paymentDateLabel }}</dd>
+                    </dl>
+
+                    <form class="mt-4 space-y-4" @submit.prevent="confirmPaymentReceived">
+                        <div class="grid gap-1.5">
+                            <label for="payment-reference" class="text-sm font-medium text-[#0F172A]">
+                                Payment reference <span class="font-normal text-slate-500">(optional)</span>
+                            </label>
+                            <Input
+                                id="payment-reference"
+                                v-model="payForm.payment_reference"
+                                maxlength="100"
+                                placeholder="Receipt or transaction number"
+                            />
+                            <InputError :message="payForm.errors.payment_reference" />
+                            <InputError :message="payForm.errors.charge" />
+                        </div>
+                        <div class="flex justify-end gap-2">
+                            <Button type="button" variant="outline" class="rounded-lg border-slate-300" @click="selectedCharge = null">
+                                Cancel
+                            </Button>
+                            <Button type="submit" :disabled="payForm.processing" class="rounded-lg bg-[#2563EB] text-white hover:bg-[#1D4ED8]">
+                                <LoaderCircle v-if="payForm.processing" class="mr-2 h-4 w-4 animate-spin" />
+                                Confirm Payment Received
+                            </Button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </Transition>
     </ShelfFlowLayout>
 </template>

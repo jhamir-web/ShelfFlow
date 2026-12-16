@@ -25,6 +25,10 @@ class BorrowingController extends Controller
 
         $borrowings = $request->user()
             ->borrowings()
+            ->select([
+                'id', 'book_id', 'status', 'return_status', 'requested_at', 'borrowed_at',
+                'due_date', 'returned_at', 'condition', 'inspection_notes', 'rejection_reason',
+            ])
             ->with([
                 'book:id,title,author,isbn,cover_image,cover_image_mime',
                 'approver:id,name',
@@ -282,7 +286,10 @@ class BorrowingController extends Controller
 
         $borrowings = $request->user()
             ->borrowings()
-            ->with(['book:id,title,author,isbn,cover_image,cover_image_mime'])
+            ->with([
+                'book:id,title,author,isbn,cover_image,cover_image_mime',
+                'inspectionImages:id,borrowing_id,mime_type',
+            ])
             ->when($status === 'overdue', fn ($q) => $q->where('status', Borrowing::STATUS_APPROVED)->whereNotNull('due_date')->where('due_date', '<', $todayStart))
             ->when($status !== '' && $status !== 'overdue', fn ($q) => $q->where('status', $status))
             ->when($search !== '', function ($query) use ($search) {
@@ -300,6 +307,12 @@ class BorrowingController extends Controller
                     'borrowed_at' => $b->borrowed_at?->toIso8601String(),
                     'due_date' => $b->due_date?->toIso8601String(),
                     'returned_at' => $b->returned_at?->toIso8601String(),
+                    'rejection_reason' => $b->rejection_reason,
+                    'condition' => $b->condition,
+                    'inspection_notes' => $b->inspection_notes,
+                    'inspection_image_urls' => $b->inspectionImages
+                        ->map(fn ($image) => route('borrowings.inspection-images.show', $image))
+                        ->all(),
                     'is_overdue' => $b->status === Borrowing::STATUS_APPROVED && $b->due_date !== null && $b->due_date->lt($todayStart),
                     'book' => $b->book,
                 ];

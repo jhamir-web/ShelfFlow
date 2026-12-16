@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import InputError from '@/components/InputError.vue';
+import StatusBadge from '@/components/StatusBadge.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -9,7 +10,7 @@ import ShelfFlowLayout from '@/layouts/ShelfFlowLayout.vue';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { CheckCircle2, LoaderCircle, RotateCcw, Search, X } from 'lucide-vue-next';
-import { ref, watch } from 'vue';
+import { onBeforeUnmount, ref, watch } from 'vue';
 
 interface ReturnItem {
     id: number;
@@ -17,6 +18,7 @@ interface ReturnItem {
     return_status: 'none' | 'requested' | 'confirmed';
     due_date: string | null;
     returned_at: string | null;
+    inspection_image_urls?: string[];
     borrower_name: string | null;
     borrower_email: string | null;
     user: {
@@ -64,6 +66,9 @@ const filter = ref(props.filters.filter ?? 'requested');
 const search = ref(props.filters.search ?? '');
 const { isLoading: isSearching, hasError: searchFailed, visit: scheduleSearch } = useDebouncedInertiaSearch();
 const inspectingItem = ref<ReturnItem | null>(null);
+const selectedInspectionImage = ref<string | null>(null);
+const photoPreviews = ref<{ file: File; url: string }[]>([]);
+const photoSelectionError = ref('');
 
 useBorrowingRealtime(['borrowings']);
 
@@ -72,7 +77,36 @@ const confirmForm = useForm({
     penalty_amount: '',
     reason: '',
     inspection_notes: '',
+    photos: [] as File[],
 });
+
+const clearPhotoPreviews = () => {
+    photoPreviews.value.forEach(({ url }) => URL.revokeObjectURL(url));
+    photoPreviews.value = [];
+    confirmForm.photos = [];
+    photoSelectionError.value = '';
+};
+
+const handlePhotoSelect = (event: Event) => {
+    const input = event.target as HTMLInputElement;
+    const files = Array.from(input.files ?? []);
+    input.value = '';
+
+    if (photoPreviews.value.length + files.length > 5) {
+        photoSelectionError.value = 'You can attach up to five photos.';
+        return;
+    }
+
+    photoSelectionError.value = '';
+    photoPreviews.value.push(...files.map((file) => ({ file, url: URL.createObjectURL(file) })));
+    confirmForm.photos = photoPreviews.value.map(({ file }) => file);
+};
+
+const removePhoto = (index: number) => {
+    const [removed] = photoPreviews.value.splice(index, 1);
+    URL.revokeObjectURL(removed.url);
+    confirmForm.photos = photoPreviews.value.map(({ file }) => file);
+};
 
 const applyFilters = (delay = 0) => {
     scheduleSearch(
@@ -98,11 +132,19 @@ const applyFilters = (delay = 0) => {
 watch(search, () => applyFilters(300), { flush: 'sync' });
 
 const openInspectModal = (item: ReturnItem) => {
+    clearPhotoPreviews();
     inspectingItem.value = item;
     confirmForm.reset();
     confirmForm.condition = 'good';
     confirmForm.clearErrors();
 };
+
+watch(
+    () => confirmForm.condition,
+    (condition) => {
+        if (condition !== 'damaged') clearPhotoPreviews();
+    },
+);
 
 const submitConfirmReturn = () => {
     if (!inspectingItem.value) return;
@@ -123,6 +165,8 @@ const formatDate = (value: string | null) => {
         day: 'numeric',
     });
 };
+
+onBeforeUnmount(clearPhotoPreviews);
 </script>
 
 <template>
@@ -194,21 +238,37 @@ const formatDate = (value: string | null) => {
                                     {{ formatDate(item.due_date) }}
                                 </td>
                                 <td class="whitespace-nowrap px-6 py-4">
-                                    <span
-                                        :class="[
-                                            'inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium capitalize',
+                                    <StatusBadge
+                                        :status="
                                             item.return_status === 'confirmed'
-                                                ? 'bg-emerald-50 text-emerald-700'
+                                                ? 'returned'
                                                 : item.return_status === 'requested'
-                                                  ? 'bg-blue-50 text-blue-700'
-                                                  : 'bg-slate-100 text-slate-700',
-                                        ]"
+                                                  ? 'pending'
+                                                  : 'active'
+                                        "
+                                        :label="
+                                            item.return_status === 'none'
+                                                ? 'Borrowed'
+                                                : item.return_status === 'requested'
+                                                  ? 'Return requested'
+                                                  : 'Returned'
+                                        "
+                                    />
+                                    <button
+                                        v-for="(image, index) in item.inspection_image_urls"
+                                        :key="image"
+                                        type="button"
+                                        class="mr-2 mt-1 text-xs font-medium text-[#2563EB] hover:underline"
+                                        @click="selectedInspectionImage = image"
                                     >
-                                        {{ item.return_status === 'none' ? 'Borrowed' : item.return_status }}
-                                    </span>
+                                        View damage photo {{ index + 1 }}
+                                    </button>
                                 </td>
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-700">
-                                    <span v-if="item.fine" class="font-medium text-red-600"> ₱{{ item.fine.amount }} ({{ item.fine.status }}) </span>
+                                    <div v-if="item.fine" class="flex items-center justify-end gap-2">
+                                        <span class="font-medium text-red-600">₱{{ item.fine.amount }}</span>
+                                        <StatusBadge :status="item.fine.status" />
+                                    </div>
                                     <span v-else class="text-slate-400">—</span>
                                 </td>
                                 <td class="whitespace-nowrap px-6 py-4 text-right">
@@ -318,6 +378,34 @@ const formatDate = (value: string | null) => {
                             </div>
                         </template>
 
+                        <div v-if="confirmForm.condition === 'damaged'" class="grid gap-1.5">
+                            <Label for="return-photos">Damage photos <span class="text-red-600">*</span></Label>
+                            <Input
+                                id="return-photos"
+                                type="file"
+                                accept="image/jpeg,image/png,image/webp"
+                                multiple
+                                class="h-auto cursor-pointer rounded-lg border-slate-300 py-2"
+                                @change="handlePhotoSelect"
+                            />
+                            <p class="text-xs text-slate-500">Attach 1–5 photos, up to 5 MB each. JPG, PNG, or WebP.</p>
+                            <InputError :message="confirmForm.errors.photos" />
+                            <p v-if="photoSelectionError" role="alert" class="text-sm text-red-600">{{ photoSelectionError }}</p>
+                            <div v-if="photoPreviews.length" class="grid grid-cols-3 gap-2">
+                                <div v-for="(photo, index) in photoPreviews" :key="photo.url" class="relative">
+                                    <img :src="photo.url" alt="Damage photo preview" class="h-24 w-full rounded-md object-cover" />
+                                    <button
+                                        type="button"
+                                        :aria-label="`Remove damage photo ${index + 1}`"
+                                        class="absolute right-1 top-1 rounded-full bg-slate-900/75 p-1 text-white hover:bg-slate-900"
+                                        @click="removePhoto(index)"
+                                    >
+                                        <X class="h-3.5 w-3.5" />
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
                         <div class="grid gap-1.5">
                             <Label for="inspection-notes">Inspection Notes <span class="text-xs font-normal text-slate-400">(optional)</span></Label>
                             <textarea
@@ -341,6 +429,24 @@ const formatDate = (value: string | null) => {
                         </div>
                     </form>
                 </div>
+            </div>
+        </Transition>
+
+        <Transition name="shelf-modal">
+            <div
+                v-if="selectedInspectionImage"
+                class="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/80 p-4"
+                @click.self="selectedInspectionImage = null"
+            >
+                <button
+                    type="button"
+                    aria-label="Close image preview"
+                    class="absolute right-5 top-5 rounded-full bg-white/10 p-2 text-white hover:bg-white/20"
+                    @click="selectedInspectionImage = null"
+                >
+                    <X class="h-5 w-5" />
+                </button>
+                <img :src="selectedInspectionImage" alt="Damage inspection evidence" class="max-h-[90vh] max-w-full rounded-lg object-contain" />
             </div>
         </Transition>
     </ShelfFlowLayout>

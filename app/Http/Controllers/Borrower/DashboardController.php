@@ -19,33 +19,31 @@ class DashboardController extends Controller
         $notificationService->syncDueAndOverdueReminders($user);
         $settings = LibrarySetting::current();
         $todayStart = now('Asia/Manila')->startOfDay();
-
-        $currentlyBorrowed = $user->borrowings()
-            ->where('status', Borrowing::STATUS_APPROVED)
-            ->count();
-
-        $pendingRequests = $user->borrowings()
-            ->where('status', Borrowing::STATUS_PENDING)
-            ->count();
-
-        $overdueBooks = $user->borrowings()
-            ->where('status', Borrowing::STATUS_APPROVED)
-            ->whereNotNull('due_date')
-            ->where('due_date', '<', $todayStart)
-            ->count();
+        $borrowingStats = $user->borrowings()
+            ->selectRaw(
+                'SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) AS currentlyBorrowed,
+                SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) AS pendingRequests,
+                SUM(CASE WHEN status = ? AND due_date IS NOT NULL AND due_date < ? THEN 1 ELSE 0 END) AS overdueBooks,
+                SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) AS totalReturned',
+                [
+                    Borrowing::STATUS_APPROVED,
+                    Borrowing::STATUS_PENDING,
+                    Borrowing::STATUS_APPROVED,
+                    $todayStart,
+                    Borrowing::STATUS_RETURNED,
+                ]
+            )
+            ->first();
 
         $outstandingFines = (float) $user->fines()
             ->where('status', Fine::STATUS_UNPAID)
             ->sum('amount');
 
-        $totalReturned = $user->borrowings()
-            ->where('status', Borrowing::STATUS_RETURNED)
-            ->count();
-
         $activeBorrowings = $user->borrowings()
             ->with(['book:id,title,author,isbn'])
             ->where('status', Borrowing::STATUS_APPROVED)
             ->orderBy('due_date')
+            ->limit(5)
             ->get(['id', 'book_id', 'status', 'return_status', 'borrowed_at', 'due_date'])
             ->map(function (Borrowing $borrowing) use ($todayStart) {
                 return [
@@ -81,11 +79,11 @@ class DashboardController extends Controller
             'fineRatePerWorkingDay' => (float) $settings->fine_rate_per_working_day,
             'maxActiveBorrowings' => $settings->max_active_borrowings,
             'stats' => [
-                'currentlyBorrowed' => $currentlyBorrowed,
-                'pendingRequests' => $pendingRequests,
-                'overdueBooks' => $overdueBooks,
+                'currentlyBorrowed' => (int) $borrowingStats->currentlyBorrowed,
+                'pendingRequests' => (int) $borrowingStats->pendingRequests,
+                'overdueBooks' => (int) $borrowingStats->overdueBooks,
                 'outstandingFines' => $outstandingFines,
-                'totalReturned' => $totalReturned,
+                'totalReturned' => (int) $borrowingStats->totalReturned,
             ],
             'activeBorrowings' => $activeBorrowings,
             'pendingBorrowings' => $pendingBorrowings,

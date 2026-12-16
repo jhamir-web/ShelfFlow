@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import StatusBadge from '@/components/StatusBadge.vue';
 import ShelfFlowLayout from '@/layouts/ShelfFlowLayout.vue';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link, router } from '@inertiajs/vue3';
@@ -12,6 +13,7 @@ interface ChargeItem {
     reason: string;
     status: 'unpaid' | 'paid';
     paid_at: string | null;
+    payment: { receipt_number: string; paid_at: string } | null;
     book: { id: number; title: string; author: string; isbn: string };
 }
 
@@ -109,17 +111,17 @@ const formatDate = (value: string | null) => {
                                 </td>
                                 <td class="whitespace-nowrap px-6 py-4 font-semibold text-[#0F172A]">₱{{ charge.amount }}</td>
                                 <td class="whitespace-nowrap px-6 py-4">
-                                    <span
-                                        :class="[
-                                            'inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium capitalize',
-                                            charge.status === 'unpaid' ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-700',
-                                        ]"
-                                    >
-                                        {{ charge.status }}
-                                    </span>
+                                    <StatusBadge :status="charge.status" />
                                 </td>
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">
                                     {{ formatDate(charge.paid_at) }}
+                                    <a
+                                        v-if="charge.payment"
+                                        :href="route('borrower.charges.receipt', charge.id)"
+                                        class="mt-1 block text-xs font-medium text-[#2563EB] hover:underline"
+                                    >
+                                        View receipt
+                                    </a>
                                 </td>
                             </tr>
                         </tbody>

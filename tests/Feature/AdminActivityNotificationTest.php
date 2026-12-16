@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Mail\RegistrationOtpMail;
 use App\Models\Book;
 use App\Models\Borrowing;
 use App\Models\Category;
@@ -9,6 +10,7 @@ use App\Models\Notification;
 use App\Models\User;
 use App\Services\NotificationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
 
 class AdminActivityNotificationTest extends TestCase
@@ -26,6 +28,8 @@ class AdminActivityNotificationTest extends TestCase
 
     public function test_successful_registration_notifies_each_active_admin_once(): void
     {
+        Mail::fake();
+
         $admin = $this->createAdmin();
         $secondAdmin = $this->createAdmin();
         $inactiveAdmin = $this->createAdmin(['is_active' => false]);
@@ -35,9 +39,19 @@ class AdminActivityNotificationTest extends TestCase
             'email' => 'new.borrower@example.com',
             'password' => 'password',
             'password_confirmation' => 'password',
-        ])->assertRedirect('/dashboard');
+        ])->assertRedirect('/verify-registration');
+
+        $otp = null;
+        Mail::assertSent(RegistrationOtpMail::class, function (RegistrationOtpMail $mail) use (&$otp) {
+            $otp = $mail->otp;
+
+            return true;
+        });
+        $this->post('/verify-registration', ['otp' => $otp])
+            ->assertRedirect(route('dashboard', absolute: false));
 
         $borrower = User::where('email', 'new.borrower@example.com')->firstOrFail();
+        $this->assertAuthenticatedAs($borrower);
 
         foreach ([$admin, $secondAdmin] as $recipient) {
             $this->assertSame(
@@ -67,6 +81,7 @@ class AdminActivityNotificationTest extends TestCase
 
     public function test_invalid_registration_does_not_notify_admins(): void
     {
+        Mail::fake();
         $this->createAdmin();
 
         $this->post('/register', [

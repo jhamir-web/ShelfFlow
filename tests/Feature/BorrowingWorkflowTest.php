@@ -260,10 +260,46 @@ class BorrowingWorkflowTest extends TestCase
         $this->assertSame(0, $book->fresh()->available_copies);
 
         $this->actingAs($admin)
-            ->post("/admin/borrowings/{$borrowing->id}/reject")
+            ->post("/admin/borrowings/{$borrowing->id}/reject", ['remarks' => 'The library copy is reserved.'])
             ->assertRedirect();
 
         $this->assertSame(Borrowing::STATUS_REJECTED, $borrowing->fresh()->status);
+        $this->assertSame('The library copy is reserved.', $borrowing->fresh()->rejection_reason);
+        $this->assertSame($admin->id, $borrowing->fresh()->rejected_by);
+        $this->assertNotNull($borrowing->fresh()->rejected_at);
+    }
+
+    public function test_rejection_remarks_are_required_and_do_not_change_book_availability(): void
+    {
+        $admin = $this->createAdmin();
+        $borrower = User::factory()->create();
+        $book = $this->createBook(2);
+        $borrowing = Borrowing::create([
+            'user_id' => $borrower->id,
+            'book_id' => $book->id,
+            'status' => Borrowing::STATUS_PENDING,
+            'requested_at' => now(),
+        ]);
+
+        $this->actingAs($admin)
+            ->post("/admin/borrowings/{$borrowing->id}/reject", ['remarks' => " \t "])
+            ->assertSessionHasErrors('remarks');
+
+        $this->assertSame(Borrowing::STATUS_PENDING, $borrowing->fresh()->status);
+
+        $this->actingAs($borrower)
+            ->get('/borrower/history')
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page->where('borrowings.data.0.rejection_reason', null));
+
+        $this->actingAs($admin)
+            ->post("/admin/borrowings/{$borrowing->id}/reject", ['remarks' => 'Duplicate request.'])
+            ->assertRedirect();
+        $this->assertSame($book->available_copies, $book->fresh()->available_copies);
+
+        $this->actingAs($borrower)
+            ->get('/borrower/history')
+            ->assertInertia(fn ($page) => $page->where('borrowings.data.0.rejection_reason', 'Duplicate request.'));
     }
 
     public function test_role_access_restrictions_are_enforced(): void

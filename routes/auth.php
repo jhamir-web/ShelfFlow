@@ -7,6 +7,7 @@ use App\Http\Controllers\Auth\EmailVerificationPromptController;
 use App\Http\Controllers\Auth\NewPasswordController;
 use App\Http\Controllers\Auth\PasswordResetLinkController;
 use App\Http\Controllers\Auth\RegisteredUserController;
+use App\Http\Controllers\Auth\RegistrationVerificationController;
 use App\Http\Controllers\Auth\VerifyEmailController;
 use Illuminate\Support\Facades\Route;
 
@@ -14,7 +15,22 @@ Route::middleware('guest')->group(function () {
     Route::get('register', [RegisteredUserController::class, 'create'])
         ->name('register');
 
-    Route::post('register', [RegisteredUserController::class, 'store']);
+    Route::post('register', [RegisteredUserController::class, 'store'])
+        ->middleware('throttle:5,1');
+
+    Route::get('verify-registration', [RegistrationVerificationController::class, 'show'])
+        ->name('registration.verify.show');
+
+    Route::post('verify-registration', [RegistrationVerificationController::class, 'verify'])
+        ->middleware('throttle:10,1')
+        ->name('registration.verify');
+
+    Route::post('verify-registration/resend', [RegistrationVerificationController::class, 'resend'])
+        ->middleware('throttle:5,1')
+        ->name('registration.verify.resend');
+
+    Route::post('verify-registration/cancel', [RegistrationVerificationController::class, 'cancel'])
+        ->name('registration.verify.cancel');
 
     Route::get('login', [AuthenticatedSessionController::class, 'create'])
         ->name('login');

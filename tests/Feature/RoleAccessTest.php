@@ -2,8 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Mail\RegistrationOtpMail;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
 
 class RoleAccessTest extends TestCase
@@ -12,17 +14,27 @@ class RoleAccessTest extends TestCase
 
     public function test_public_registration_always_creates_a_borrower_and_ignores_role_escalation(): void
     {
-        $response = $this->post('/register', [
+        Mail::fake();
+
+        $this->post('/register', [
             'name' => 'Test Borrower',
             'email' => 'borrower@example.com',
             'password' => 'password',
             'password_confirmation' => 'password',
             'role' => User::ROLE_ADMIN,
-        ]);
+        ])->assertRedirect('/verify-registration');
 
-        $response->assertRedirect(route('dashboard', absolute: false));
+        $otp = null;
+        Mail::assertSent(RegistrationOtpMail::class, function (RegistrationOtpMail $mail) use (&$otp) {
+            $otp = $mail->otp;
+
+            return true;
+        });
+        $this->post('/verify-registration', ['otp' => $otp])
+            ->assertRedirect(route('dashboard', absolute: false));
 
         $user = User::where('email', 'borrower@example.com')->firstOrFail();
+        $this->assertAuthenticatedAs($user);
         $this->assertSame(User::ROLE_BORROWER, $user->role);
         $this->assertTrue($user->isBorrower());
         $this->assertFalse($user->isAdmin());

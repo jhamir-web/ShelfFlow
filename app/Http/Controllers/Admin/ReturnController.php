@@ -14,10 +14,14 @@ use App\Services\WorkingDayCalculator;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use RuntimeException;
+use Throwable;
 
 class ReturnController extends Controller
 {
@@ -27,10 +31,15 @@ class ReturnController extends Controller
         $search = trim((string) $request->query('search', ''));
 
         $borrowings = Borrowing::query()
+            ->select([
+                'id', 'user_id', 'borrower_name', 'borrower_email', 'book_id', 'status',
+                'return_status', 'requested_at', 'due_date', 'returned_at',
+            ])
             ->with([
                 'user:id,name,email',
                 'book:id,title,author,isbn,available_copies,total_copies',
                 'fine:id,borrowing_id,overdue_days,amount,status',
+                'inspectionImages:id,borrowing_id,mime_type',
             ])
             ->whereIn('status', [Borrowing::STATUS_APPROVED, Borrowing::STATUS_RETURNED])
             ->when($filter === 'requested', fn ($q) => $q->where('status', Borrowing::STATUS_APPROVED)->where('return_status', Borrowing::RETURN_REQUESTED))
@@ -46,6 +55,13 @@ class ReturnController extends Controller
             })
             ->latest('requested_at')
             ->paginate(10)
+            ->through(function (Borrowing $borrowing) {
+                $borrowing->setAttribute('inspection_image_urls', $borrowing->inspectionImages
+                    ->map(fn ($image) => route('borrowings.inspection-images.show', $image))
+                    ->all());
+
+                return $borrowing;
+            })
             ->withQueryString();
 
         return Inertia::render('admin/Returns/Index', [
@@ -69,6 +85,8 @@ class ReturnController extends Controller
             'penalty_amount' => ['nullable', 'numeric', 'min:0'],
             'reason' => ['nullable', 'string', 'max:1000'],
             'inspection_notes' => ['nullable', 'string', 'max:1000'],
+            'photos' => ['exclude_unless:condition,damaged', 'required', 'array', 'min:1', 'max:5'],
+            'photos.*' => ['image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
         ]);
 
         $condition = $validated['condition'] ?? Borrowing::CONDITION_GOOD;
@@ -94,102 +112,134 @@ class ReturnController extends Controller
 
         $admin = $request->user();
 
-        $processed = DB::transaction(function () use ($borrowing, $admin, $calculator, $notifications, $condition, $validated) {
-            $lockedBorrowing = Borrowing::query()
-                ->whereKey($borrowing->id)
-                ->lockForUpdate()
-                ->firstOrFail();
+        $storedImagePaths = [];
 
-            if ($lockedBorrowing->status !== Borrowing::STATUS_APPROVED || $lockedBorrowing->return_status === Borrowing::RETURN_CONFIRMED) {
-                throw ValidationException::withMessages([
-                    'return' => 'This borrowing has already been returned or is not eligible for return.',
+        try {
+            $processed = DB::transaction(function () use ($borrowing, $admin, $calculator, $notifications, $condition, $validated, &$storedImagePaths) {
+                $lockedBorrowing = Borrowing::query()
+                    ->whereKey($borrowing->id)
+                    ->lockForUpdate()
+                    ->firstOrFail();
+
+                if ($lockedBorrowing->status !== Borrowing::STATUS_APPROVED || $lockedBorrowing->return_status === Borrowing::RETURN_CONFIRMED) {
+                    throw ValidationException::withMessages([
+                        'return' => 'This borrowing has already been returned or is not eligible for return.',
+                    ]);
+                }
+
+                $lockedBook = Book::query()
+                    ->whereKey($lockedBorrowing->book_id)
+                    ->lockForUpdate()
+                    ->firstOrFail();
+
+                if ($condition === Borrowing::CONDITION_GOOD && $lockedBook->available_copies < $lockedBook->total_copies) {
+                    $lockedBook->increment('available_copies');
+                }
+
+                $returnedAt = now();
+
+                $lockedBorrowing->update([
+                    'status' => Borrowing::STATUS_RETURNED,
+                    'return_status' => Borrowing::RETURN_CONFIRMED,
+                    'condition' => $condition,
+                    'inspection_notes' => $validated['inspection_notes'] ?? null,
+                    'returned_at' => $returnedAt,
+                    'returned_by' => $admin->id,
                 ]);
-            }
 
-            $lockedBook = Book::query()
-                ->whereKey($lockedBorrowing->book_id)
-                ->lockForUpdate()
-                ->firstOrFail();
+                if ($condition === Borrowing::CONDITION_DAMAGED) {
+                    foreach ($validated['photos'] as $photo) {
+                        $path = $photo->store('borrowing-inspections', 'local');
+                        if (! $path) {
+                            throw new RuntimeException('The inspection photo could not be stored.');
+                        }
 
-            if ($condition === Borrowing::CONDITION_GOOD && $lockedBook->available_copies < $lockedBook->total_copies) {
-                $lockedBook->increment('available_copies');
-            }
+                        $storedImagePaths[] = $path;
+                        $lockedBorrowing->inspectionImages()->create([
+                            'path' => $path,
+                            'original_name' => $photo->getClientOriginalName(),
+                            'mime_type' => $photo->getMimeType(),
+                            'uploaded_by' => $admin->id,
+                        ]);
+                    }
+                }
 
-            $returnedAt = now();
+                $notifications->notify(
+                    $lockedBorrowing->user_id,
+                    'return_confirmed',
+                    'Book Return Confirmed',
+                    "Your return of \"{$lockedBook->title}\" has been confirmed (Condition: {$condition})."
+                );
 
-            $lockedBorrowing->update([
-                'status' => Borrowing::STATUS_RETURNED,
-                'return_status' => Borrowing::RETURN_CONFIRMED,
-                'condition' => $condition,
-                'inspection_notes' => $validated['inspection_notes'] ?? null,
-                'returned_at' => $returnedAt,
-                'returned_by' => $admin->id,
-            ]);
+                if ($lockedBorrowing->due_date) {
+                    $overdueDays = $calculator->countOverdueWorkingDays($lockedBorrowing->due_date, $returnedAt);
 
-            $notifications->notify(
-                $lockedBorrowing->user_id,
-                'return_confirmed',
-                'Book Return Confirmed',
-                "Your return of \"{$lockedBook->title}\" has been confirmed (Condition: {$condition})."
-            );
+                    if ($overdueDays > 0) {
+                        $fine = Fine::firstOrCreate(
+                            ['borrowing_id' => $lockedBorrowing->id],
+                            [
+                                'user_id' => $lockedBorrowing->user_id,
+                                'overdue_days' => $overdueDays,
+                                'amount' => $overdueDays * (float) LibrarySetting::current()->fine_rate_per_working_day,
+                                'status' => Fine::STATUS_UNPAID,
+                            ],
+                        );
 
-            if ($lockedBorrowing->due_date) {
-                $overdueDays = $calculator->countOverdueWorkingDays($lockedBorrowing->due_date, $returnedAt);
+                        $notifications->notify(
+                            $lockedBorrowing->user_id,
+                            'fine_recorded',
+                            'Overdue Fine Recorded',
+                            "An overdue fine of ₱{$fine->amount} ({$overdueDays} working days) was recorded for \"{$lockedBook->title}\".",
+                            "fine:{$fine->id}"
+                        );
+                    }
+                }
 
-                if ($overdueDays > 0) {
-                    $fine = Fine::firstOrCreate(
+                if (in_array($condition, [Borrowing::CONDITION_DAMAGED, Borrowing::CONDITION_LOST], true)) {
+                    $charge = BookCharge::firstOrCreate(
                         ['borrowing_id' => $lockedBorrowing->id],
                         [
                             'user_id' => $lockedBorrowing->user_id,
-                            'overdue_days' => $overdueDays,
-                            'amount' => $overdueDays * (float) LibrarySetting::current()->fine_rate_per_working_day,
-                            'status' => Fine::STATUS_UNPAID,
+                            'book_id' => $lockedBorrowing->book_id,
+                            'charge_type' => $condition === Borrowing::CONDITION_DAMAGED ? BookCharge::TYPE_DAMAGE : BookCharge::TYPE_LOST,
+                            'amount' => (float) $validated['penalty_amount'],
+                            'reason' => trim((string) $validated['reason']),
+                            'inspection_notes' => $validated['inspection_notes'] ?? null,
+                            'status' => BookCharge::STATUS_UNPAID,
+                            'recorded_by' => $admin->id,
                         ],
                     );
 
                     $notifications->notify(
                         $lockedBorrowing->user_id,
-                        'fine_recorded',
-                        'Overdue Fine Recorded',
-                        "An overdue fine of ₱{$fine->amount} ({$overdueDays} working days) was recorded for \"{$lockedBook->title}\".",
-                        "fine:{$fine->id}"
+                        'charge_recorded',
+                        'Book Charge Recorded',
+                        "A {$charge->charge_type} charge of ₱{$charge->amount} was recorded for \"{$lockedBook->title}\".",
+                        "charge:{$charge->id}"
                     );
+                }
+
+                return [
+                    'borrowing_id' => $lockedBorrowing->id,
+                    'borrower_id' => $lockedBorrowing->user_id,
+                    'borrower_name' => $lockedBorrowing->borrower_name,
+                    'book_id' => $lockedBook->id,
+                    'book_title' => $lockedBook->title,
+                    'available_copies' => $lockedBook->available_copies,
+                ];
+            });
+        } catch (Throwable $exception) {
+            foreach ($storedImagePaths as $path) {
+                if (! Storage::disk('local')->delete($path)) {
+                    Log::warning('A failed return inspection left an orphaned photo.', [
+                        'borrowing_id' => $borrowing->id,
+                        'path' => $path,
+                    ]);
                 }
             }
 
-            if (in_array($condition, [Borrowing::CONDITION_DAMAGED, Borrowing::CONDITION_LOST], true)) {
-                $charge = BookCharge::firstOrCreate(
-                    ['borrowing_id' => $lockedBorrowing->id],
-                    [
-                        'user_id' => $lockedBorrowing->user_id,
-                        'book_id' => $lockedBorrowing->book_id,
-                        'charge_type' => $condition === Borrowing::CONDITION_DAMAGED ? BookCharge::TYPE_DAMAGE : BookCharge::TYPE_LOST,
-                        'amount' => (float) $validated['penalty_amount'],
-                        'reason' => trim((string) $validated['reason']),
-                        'inspection_notes' => $validated['inspection_notes'] ?? null,
-                        'status' => BookCharge::STATUS_UNPAID,
-                        'recorded_by' => $admin->id,
-                    ],
-                );
-
-                $notifications->notify(
-                    $lockedBorrowing->user_id,
-                    'charge_recorded',
-                    'Book Charge Recorded',
-                    "A {$charge->charge_type} charge of ₱{$charge->amount} was recorded for \"{$lockedBook->title}\".",
-                    "charge:{$charge->id}"
-                );
-            }
-
-            return [
-                'borrowing_id' => $lockedBorrowing->id,
-                'borrower_id' => $lockedBorrowing->user_id,
-                'borrower_name' => $lockedBorrowing->borrower_name,
-                'book_id' => $lockedBook->id,
-                'book_title' => $lockedBook->title,
-                'available_copies' => $lockedBook->available_copies,
-            ];
-        });
+            throw $exception;
+        }
 
         $realtime->broadcast(
             activity: 'return_processed',

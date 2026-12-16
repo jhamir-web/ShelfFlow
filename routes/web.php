@@ -10,14 +10,17 @@ use App\Http\Controllers\Admin\FineController as AdminFineController;
 use App\Http\Controllers\Admin\LibrarySettingController;
 use App\Http\Controllers\Admin\NotificationController as AdminNotificationController;
 use App\Http\Controllers\Admin\ReportController as AdminReportController;
+use App\Http\Controllers\Admin\ReportExportController as AdminReportExportController;
 use App\Http\Controllers\Admin\ReturnController as AdminReturnController;
 use App\Http\Controllers\BookCoverController;
+use App\Http\Controllers\BookChargeReceiptController;
 use App\Http\Controllers\Borrower\BookChargeController as BorrowerBookChargeController;
 use App\Http\Controllers\Borrower\BorrowingController as BorrowerBorrowingController;
 use App\Http\Controllers\Borrower\BrowseBookController;
 use App\Http\Controllers\Borrower\DashboardController as BorrowerDashboardController;
 use App\Http\Controllers\Borrower\FineController as BorrowerFineController;
 use App\Http\Controllers\Borrower\NotificationController as BorrowerNotificationController;
+use App\Http\Controllers\BorrowingInspectionImageController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -53,6 +56,10 @@ Route::post('session/expire', function (Request $request) {
     ]);
 })->name('session.expire');
 
+Route::get('borrowings/inspection-images/{inspectionImage}', [BorrowingInspectionImageController::class, 'show'])
+    ->middleware(['auth', 'verified'])
+    ->name('borrowings.inspection-images.show');
+
 Route::middleware(['auth', 'verified', 'role:admin'])
     ->prefix('admin')
     ->name('admin.')
@@ -84,7 +91,11 @@ Route::middleware(['auth', 'verified', 'role:admin'])
 
         Route::get('charges', [AdminBookChargeController::class, 'index'])->name('charges.index');
         Route::post('charges/{charge}/pay', [AdminBookChargeController::class, 'markPaid'])->name('charges.pay');
+        Route::get('charges/{charge}/receipt', [BookChargeReceiptController::class, 'show'])->name('charges.receipt');
+        Route::get('charges/{charge}/receipt/download', [BookChargeReceiptController::class, 'downloadPdf'])->name('charges.receipt.download');
 
+        Route::get('reports/preview', [AdminReportExportController::class, 'preview'])->name('reports.preview');
+        Route::get('reports/export', [AdminReportExportController::class, 'export'])->name('reports.export');
         Route::get('reports', [AdminReportController::class, 'index'])->name('reports.index');
         Route::get('settings', [LibrarySettingController::class, 'edit'])->name('settings.edit');
         Route::put('settings', [LibrarySettingController::class, 'update'])->name('settings.update');
@@ -107,6 +118,8 @@ Route::middleware(['auth', 'verified', 'role:borrower'])
         Route::delete('borrowings/{borrowing}', [BorrowerBorrowingController::class, 'destroy'])->name('borrowings.destroy');
         Route::get('fines', [BorrowerFineController::class, 'index'])->name('fines.index');
         Route::get('charges', [BorrowerBookChargeController::class, 'index'])->name('charges.index');
+        Route::get('charges/{charge}/receipt', [BookChargeReceiptController::class, 'show'])->name('charges.receipt');
+        Route::get('charges/{charge}/receipt/download', [BookChargeReceiptController::class, 'downloadPdf'])->name('charges.receipt.download');
         Route::get('notifications', [BorrowerNotificationController::class, 'index'])->name('notifications.index');
         Route::post('notifications/{notification}/read', [BorrowerNotificationController::class, 'markAsRead'])->name('notifications.read');
         Route::post('notifications/read-all', [BorrowerNotificationController::class, 'markAllAsRead'])->name('notifications.read-all');

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import InputError from '@/components/InputError.vue';
+import StatusBadge from '@/components/StatusBadge.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useBorrowingRealtime } from '@/composables/useBorrowingRealtime';
@@ -60,6 +62,8 @@ const search = ref(props.filters.search ?? '');
 const status = ref(props.filters.status ?? '');
 const { isLoading: isSearching, hasError: searchFailed, visit: scheduleSearch } = useDebouncedInertiaSearch();
 const actionForm = useForm({});
+const rejectForm = useForm({ remarks: '' });
+const rejectingItem = ref<Borrowing | null>(null);
 
 useBorrowingRealtime(['borrowings']);
 
@@ -91,20 +95,20 @@ const approveRequest = (id: number) => {
 };
 
 const rejectRequest = (id: number) => {
-    actionForm.post(route('admin.borrowings.reject', id), { preserveScroll: true });
+    rejectingItem.value = props.borrowings.data.find((item) => item.id === id) ?? null;
+    rejectForm.reset();
+    rejectForm.clearErrors();
 };
 
-const statusBadge = (value: string) => {
-    switch (value) {
-        case 'pending':
-            return 'bg-amber-50 text-amber-700';
-        case 'approved':
-            return 'bg-emerald-50 text-emerald-700';
-        case 'rejected':
-            return 'bg-red-50 text-red-700';
-        default:
-            return 'bg-slate-100 text-slate-700';
-    }
+const confirmReject = () => {
+    if (!rejectingItem.value) return;
+
+    rejectForm.post(route('admin.borrowings.reject', rejectingItem.value.id), {
+        preserveScroll: true,
+        onSuccess: () => {
+            rejectingItem.value = null;
+        },
+    });
 };
 
 const formatDate = (value: string | null) => {
@@ -184,11 +188,7 @@ const formatDate = (value: string | null) => {
                                     <p class="text-xs text-slate-500">{{ item.book.available_copies }} / {{ item.book.total_copies }} avail</p>
                                 </td>
                                 <td class="whitespace-nowrap px-6 py-4">
-                                    <span
-                                        :class="['inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium capitalize', statusBadge(item.status)]"
-                                    >
-                                        {{ item.status }}
-                                    </span>
+                                    <StatusBadge :status="item.status" />
                                 </td>
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">
                                     {{ formatDate(item.requested_at) }}
@@ -201,7 +201,7 @@ const formatDate = (value: string | null) => {
                                         <Button
                                             type="button"
                                             size="sm"
-                                            :disabled="actionForm.processing"
+                                            :disabled="actionForm.processing || rejectForm.processing"
                                             @click="approveRequest(item.id)"
                                             class="h-8 rounded-lg bg-[#2563EB] px-3 text-xs text-white hover:bg-[#1D4ED8]"
                                         >
@@ -212,7 +212,7 @@ const formatDate = (value: string | null) => {
                                             type="button"
                                             size="sm"
                                             variant="outline"
-                                            :disabled="actionForm.processing"
+                                            :disabled="actionForm.processing || rejectForm.processing"
                                             @click="rejectRequest(item.id)"
                                             class="h-8 rounded-lg border-red-200 px-3 text-xs text-red-600 hover:bg-red-50"
                                         >
@@ -248,5 +248,57 @@ const formatDate = (value: string | null) => {
                 </div>
             </div>
         </div>
+
+        <Transition name="shelf-modal">
+            <div
+                v-if="rejectingItem"
+                class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4"
+                @click.self="rejectingItem = null"
+            >
+                <div class="shelf-modal-panel w-full max-w-md rounded-xl bg-white p-6 shadow-xl">
+                    <div class="mb-5 flex items-start justify-between gap-4">
+                        <div>
+                            <h2 class="text-lg font-semibold text-[#0F172A]">Reject borrowing request?</h2>
+                            <p class="mt-1 text-sm text-slate-500">
+                                {{ rejectingItem.book.title }} for
+                                {{ rejectingItem.user?.name ?? rejectingItem.borrower_name ?? 'this borrower' }}
+                            </p>
+                        </div>
+                        <button type="button" aria-label="Close rejection dialog" @click="rejectingItem = null">
+                            <X class="h-5 w-5 text-slate-400" />
+                        </button>
+                    </div>
+
+                    <form class="space-y-4" @submit.prevent="confirmReject">
+                        <div class="grid gap-1.5">
+                            <label for="rejection-remarks" class="text-sm font-medium text-[#0F172A]">Reason for rejection</label>
+                            <textarea
+                                id="rejection-remarks"
+                                v-model="rejectForm.remarks"
+                                required
+                                maxlength="1000"
+                                rows="4"
+                                placeholder="Explain why this request cannot be approved..."
+                                class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-[#0F172A] focus:border-[#2563EB] focus:outline-none"
+                            />
+                            <InputError :message="rejectForm.errors.remarks" />
+                        </div>
+                        <div class="flex justify-end gap-2">
+                            <Button type="button" variant="outline" @click="rejectingItem = null" class="rounded-lg border-slate-300">
+                                Cancel
+                            </Button>
+                            <Button
+                                type="submit"
+                                :disabled="rejectForm.processing || !rejectForm.remarks.trim()"
+                                class="rounded-lg bg-red-600 text-white hover:bg-red-700"
+                            >
+                                <LoaderCircle v-if="rejectForm.processing" class="mr-2 h-4 w-4 animate-spin" />
+                                Confirm Rejection
+                            </Button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </Transition>
     </ShelfFlowLayout>
 </template>

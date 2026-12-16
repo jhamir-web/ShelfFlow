@@ -25,6 +25,10 @@ class BorrowingController extends Controller
         $search = trim((string) $request->query('search', ''));
 
         $borrowings = Borrowing::query()
+            ->select([
+                'id', 'user_id', 'borrower_name', 'borrower_email', 'book_id', 'approved_by',
+                'status', 'requested_at', 'borrowed_at', 'due_date',
+            ])
             ->with([
                 'user:id,name,email',
                 'book:id,title,author,isbn,available_copies,total_copies',
@@ -167,7 +171,18 @@ class BorrowingController extends Controller
         NotificationService $notifications,
         BorrowingLifecycleBroadcaster $realtime,
     ): RedirectResponse {
-        $rejected = DB::transaction(function () use ($borrowing, $request, $notifications) {
+        $validated = $request->validate([
+            'remarks' => ['required', 'string', 'max:1000'],
+        ]);
+        $remarks = trim($validated['remarks']);
+
+        if ($remarks === '') {
+            throw ValidationException::withMessages([
+                'remarks' => 'Please provide a reason for rejecting this request.',
+            ]);
+        }
+
+        $rejected = DB::transaction(function () use ($borrowing, $request, $notifications, $remarks) {
             User::query()->whereKey($borrowing->user_id)->lockForUpdate()->firstOrFail();
 
             $lockedBorrowing = Borrowing::query()
@@ -183,7 +198,9 @@ class BorrowingController extends Controller
 
             $lockedBorrowing->update([
                 'status' => Borrowing::STATUS_REJECTED,
-                'approved_by' => $request->user()->id,
+                'rejection_reason' => $remarks,
+                'rejected_at' => now(),
+                'rejected_by' => $request->user()->id,
             ]);
 
             $lockedBorrowing->loadMissing('book:id,title,available_copies');
@@ -192,7 +209,7 @@ class BorrowingController extends Controller
                 $lockedBorrowing->user_id,
                 'borrowing_rejected',
                 'Borrowing Request Rejected',
-                "Your request to borrow \"{$bookTitle}\" was rejected."
+                "Your request to borrow \"{$bookTitle}\" was rejected. Reason: {$remarks}"
             );
 
             return [

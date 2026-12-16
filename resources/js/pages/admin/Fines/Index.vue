@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import StatusBadge from '@/components/StatusBadge.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useDebouncedInertiaSearch } from '@/composables/useDebouncedInertiaSearch';
@@ -58,10 +59,7 @@ interface Props {
 
 const props = defineProps<Props>();
 
-const breadcrumbs: BreadcrumbItem[] = [
-    { title: 'Admin', href: route('admin.dashboard') },
-    { title: 'Fines' },
-];
+const breadcrumbs: BreadcrumbItem[] = [{ title: 'Admin', href: route('admin.dashboard') }, { title: 'Fines' }];
 
 const status = ref(props.filters.status ?? '');
 const search = ref(props.filters.search ?? '');
@@ -146,14 +144,10 @@ const formatDate = (value: string | null) => {
                         <option value="unpaid">Unpaid</option>
                         <option value="paid">Paid</option>
                     </select>
-                    <Button type="submit" variant="outline" class="h-10 rounded-lg border-slate-300 text-slate-700">
-                        Filter
-                    </Button>
+                    <Button type="submit" variant="outline" class="h-10 rounded-lg border-slate-300 text-slate-700"> Filter </Button>
                 </form>
             </div>
-            <p v-if="searchFailed" role="alert" class="text-sm text-red-600">
-                Could not load fines. Please try again.
-            </p>
+            <p v-if="searchFailed" role="alert" class="text-sm text-red-600">Could not load fines. Please try again.</p>
 
             <div class="shelf-table-shell">
                 <div v-if="fines.data.length === 0" class="flex flex-col items-center justify-center px-6 py-16 text-center">
@@ -177,7 +171,9 @@ const formatDate = (value: string | null) => {
                         <tbody class="divide-y divide-slate-200">
                             <tr v-for="fine in fines.data" :key="fine.id" class="hover:bg-slate-50/70">
                                 <td class="px-6 py-4">
-                                    <p class="font-medium text-[#0F172A]">{{ fine.user?.name ?? fine.borrowing.borrower_name ?? 'Deleted borrower' }}</p>
+                                    <p class="font-medium text-[#0F172A]">
+                                        {{ fine.user?.name ?? fine.borrowing.borrower_name ?? 'Deleted borrower' }}
+                                    </p>
                                     <p class="text-xs text-slate-500">{{ fine.user?.email ?? fine.borrowing.borrower_email ?? 'Account deleted' }}</p>
                                 </td>
                                 <td class="px-6 py-4">
@@ -187,18 +183,9 @@ const formatDate = (value: string | null) => {
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">
                                     {{ fine.overdue_days }} {{ fine.overdue_days === 1 ? 'day' : 'days' }}
                                 </td>
-                                <td class="whitespace-nowrap px-6 py-4 font-semibold text-[#0F172A]">
-                                    ₱{{ fine.amount }}
-                                </td>
+                                <td class="whitespace-nowrap px-6 py-4 font-semibold text-[#0F172A]">₱{{ fine.amount }}</td>
                                 <td class="whitespace-nowrap px-6 py-4">
-                                    <span
-                                        :class="[
-                                            'inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium capitalize',
-                                            fine.status === 'unpaid' ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-700',
-                                        ]"
-                                    >
-                                        {{ fine.status }}
-                                    </span>
+                                    <StatusBadge :status="fine.status" />
                                 </td>
                                 <td class="whitespace-nowrap px-6 py-4 text-right">
                                     <Button
@@ -212,16 +199,17 @@ const formatDate = (value: string | null) => {
                                         <Check class="mr-1.5 h-3.5 w-3.5" />
                                         Record Payment
                                     </Button>
-                                    <span v-else class="text-xs text-slate-400">
-                                        Paid {{ formatDate(fine.paid_at) }}
-                                    </span>
+                                    <span v-else class="text-xs text-slate-400"> Paid {{ formatDate(fine.paid_at) }} </span>
                                 </td>
                             </tr>
                         </tbody>
                     </table>
                 </div>
 
-                <div v-if="fines.links.length > 3" class="flex flex-wrap items-center justify-end gap-1 border-t border-slate-200 bg-slate-50/60 px-6 py-3.5">
+                <div
+                    v-if="fines.links.length > 3"
+                    class="flex flex-wrap items-center justify-end gap-1 border-t border-slate-200 bg-slate-50/60 px-6 py-3.5"
+                >
                     <template v-for="link in fines.links" :key="link.label">
                         <Link
                             v-if="link.url"
