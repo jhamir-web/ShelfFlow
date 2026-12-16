@@ -15,11 +15,12 @@ import ShelfFlowLayout from '@/layouts/ShelfFlowLayout.vue';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { BookMarked, LoaderCircle, XCircle } from 'lucide-vue-next';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 
 interface Borrowing {
     id: number;
     status: 'pending' | 'approved' | 'rejected' | 'returned';
+    is_overdue: boolean;
     return_status: 'none' | 'requested' | 'confirmed';
     requested_at: string;
     borrowed_at: string | null;
@@ -59,6 +60,7 @@ interface Props {
 }
 
 const props = defineProps<Props>();
+const overdueBorrowings = computed(() => props.borrowings.data.filter((borrowing) => borrowing.is_overdue));
 
 const breadcrumbs: BreadcrumbItem[] = [{ title: 'Borrower', href: route('borrower.dashboard') }, { title: 'My Borrowings' }];
 
@@ -134,6 +136,18 @@ const formatDate = (value: string | null) => {
                 </Link>
             </div>
 
+            <div
+                v-if="overdueBorrowings.length"
+                role="alert"
+                class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-red-900 dark:border-red-900/60 dark:bg-red-950/30 dark:text-red-200"
+            >
+                <p class="font-semibold">{{ overdueBorrowings.length === 1 ? 'Overdue book' : 'Overdue books' }}</p>
+                <p class="mt-1 text-sm">
+                    {{ overdueBorrowings.map((borrowing) => borrowing.book.title).join(', ') }}
+                    {{ overdueBorrowings.length === 1 ? 'is overdue. Please return it to avoid additional fines.' : 'are overdue. Please return them to avoid additional fines.' }}
+                </p>
+            </div>
+
             <div class="shelf-table-shell">
                 <div v-if="borrowings.data.length === 0" class="flex flex-col items-center justify-center px-6 py-16 text-center">
                     <BookMarked class="h-10 w-10 text-slate-300" />
@@ -153,7 +167,14 @@ const formatDate = (value: string | null) => {
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-200">
-                            <tr v-for="item in borrowings.data" :key="item.id" class="hover:bg-slate-50/70">
+                            <tr
+                                v-for="item in borrowings.data"
+                                :key="item.id"
+                                :class="[
+                                    'hover:bg-slate-50/70 dark:hover:bg-slate-800/50',
+                                    item.is_overdue ? 'bg-red-50/70 dark:bg-red-950/25 hover:bg-red-100/70 dark:hover:bg-red-950/45' : '',
+                                ]"
+                            >
                                 <td class="px-6 py-4">
                                     <p class="font-medium text-[#0F172A]">{{ item.book.title }}</p>
                                     <p class="text-xs text-slate-500">{{ item.book.author }} • {{ item.book.isbn }}</p>
@@ -161,6 +182,7 @@ const formatDate = (value: string | null) => {
                                 <td class="whitespace-nowrap px-6 py-4">
                                     <div class="flex flex-col gap-1">
                                         <StatusBadge :status="item.status" />
+                                        <StatusBadge v-if="item.is_overdue" status="overdue" label="Overdue" />
                                         <span v-if="item.return_status === 'requested'" class="text-xs font-medium text-blue-600">
                                             Return requested
                                         </span>
@@ -173,8 +195,14 @@ const formatDate = (value: string | null) => {
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">
                                     {{ formatDate(item.requested_at) }}
                                 </td>
-                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">
+                                <td
+                                    :class="[
+                                        'whitespace-nowrap px-6 py-4',
+                                        item.is_overdue ? 'font-semibold text-red-700 dark:text-red-300' : 'text-slate-600',
+                                    ]"
+                                >
                                     {{ formatDate(item.due_date) }}
+                                    <span v-if="item.is_overdue" class="block text-xs font-medium">Past due</span>
                                 </td>
                                 <td class="whitespace-nowrap px-6 py-4 text-right">
                                     <Button

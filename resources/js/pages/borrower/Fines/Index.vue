@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import StatusBadge from '@/components/StatusBadge.vue';
+import { useBorrowingRealtime } from '@/composables/useBorrowingRealtime';
 import ShelfFlowLayout from '@/layouts/ShelfFlowLayout.vue';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link, router } from '@inertiajs/vue3';
@@ -43,6 +44,7 @@ interface Props {
 }
 
 const props = defineProps<Props>();
+useBorrowingRealtime(['fines', 'outstandingBalance'], ['return_processed', 'fine_paid']);
 
 const breadcrumbs: BreadcrumbItem[] = [{ title: 'Borrower', href: route('borrower.dashboard') }, { title: 'My Fines' }];
 

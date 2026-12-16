@@ -7,6 +7,7 @@ use App\Models\Book;
 use App\Models\BookCharge;
 use App\Models\Borrowing;
 use App\Models\Category;
+use App\Models\Fine;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Broadcast;
@@ -17,7 +18,7 @@ class AdminSidebarBadgeTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_admin_sidebar_counts_track_pending_requests_returns_and_unpaid_charges(): void
+    public function test_admin_sidebar_counts_track_pending_requests_returns_unpaid_charges_and_fines(): void
     {
         $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
         $borrower = User::factory()->create();
@@ -76,6 +77,20 @@ class AdminSidebarBadgeTest extends TestCase
             'reason' => 'Lost book',
             'status' => BookCharge::STATUS_PAID,
         ]);
+        $fineBorrowing = Borrowing::create([
+            'user_id' => $borrower->id,
+            'book_id' => $book->id,
+            'status' => Borrowing::STATUS_RETURNED,
+            'return_status' => Borrowing::RETURN_CONFIRMED,
+            'requested_at' => now()->subDays(4),
+        ]);
+        $fine = Fine::create([
+            'borrowing_id' => $fineBorrowing->id,
+            'user_id' => $borrower->id,
+            'overdue_days' => 2,
+            'amount' => 10,
+            'status' => Fine::STATUS_UNPAID,
+        ]);
 
         $this->actingAs($admin)
             ->get('/admin/dashboard')
@@ -84,6 +99,7 @@ class AdminSidebarBadgeTest extends TestCase
                 ->where('adminSidebarCounts.pendingBorrowings', 1)
                 ->where('adminSidebarCounts.pendingReturns', 1)
                 ->where('adminSidebarCounts.unpaidCharges', 1)
+                ->where('adminSidebarCounts.unpaidFines', 1)
             );
 
         $pending->update(['status' => Borrowing::STATUS_REJECTED]);
@@ -98,13 +114,56 @@ class AdminSidebarBadgeTest extends TestCase
 
         Event::assertDispatched(AdminSidebarCountsChanged::class, fn ($event) => $event->activity === 'charge_paid');
 
+        $fine->update(['status' => Fine::STATUS_PAID]);
         $this->get('/admin/dashboard')
             ->assertOk()
             ->assertInertia(fn ($page) => $page
                 ->where('adminSidebarCounts.pendingBorrowings', 0)
                 ->where('adminSidebarCounts.pendingReturns', 0)
                 ->where('adminSidebarCounts.unpaidCharges', 0)
+                ->where('adminSidebarCounts.unpaidFines', 0)
             );
+    }
+
+    public function test_borrower_sidebar_receives_only_their_unpaid_fine_count(): void
+    {
+        $borrower = User::factory()->create();
+        $otherBorrower = User::factory()->create();
+        $category = Category::create(['name' => 'Borrower Fine Badge']);
+        $book = Book::create([
+            'title' => 'Fine Badge Book',
+            'isbn' => 'ISBN-FINE-BADGE',
+            'author' => 'Author',
+            'category_id' => $category->id,
+            'total_copies' => 3,
+            'available_copies' => 3,
+        ]);
+
+        foreach ([
+            [$borrower, Fine::STATUS_UNPAID],
+            [$borrower, Fine::STATUS_PAID],
+            [$otherBorrower, Fine::STATUS_UNPAID],
+        ] as $index => [$fineOwner, $status]) {
+            $borrowing = Borrowing::create([
+                'user_id' => $fineOwner->id,
+                'book_id' => $book->id,
+                'status' => Borrowing::STATUS_RETURNED,
+                'return_status' => Borrowing::RETURN_CONFIRMED,
+                'requested_at' => now()->subDays($index + 1),
+            ]);
+            Fine::create([
+                'borrowing_id' => $borrowing->id,
+                'user_id' => $fineOwner->id,
+                'overdue_days' => 1,
+                'amount' => 5,
+                'status' => $status,
+            ]);
+        }
+
+        $this->actingAs($borrower)
+            ->get('/borrower/dashboard')
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page->where('unpaidFinesCount', 1));
     }
 
     public function test_borrowers_do_not_receive_admin_sidebar_counts(): void

@@ -402,6 +402,37 @@ class BorrowingWorkflowTest extends TestCase
             );
     }
 
+    public function test_borrower_my_borrowings_marks_approved_books_overdue_after_the_due_date(): void
+    {
+        $borrower = User::factory()->create();
+        $todayStart = now('Asia/Manila')->startOfDay();
+
+        $dueToday = Borrowing::create([
+            'user_id' => $borrower->id,
+            'book_id' => $this->createBook()->id,
+            'status' => Borrowing::STATUS_APPROVED,
+            'requested_at' => now()->subHour(),
+            'due_date' => $todayStart->copy()->addHours(12),
+        ]);
+        $overdue = Borrowing::create([
+            'user_id' => $borrower->id,
+            'book_id' => $this->createBook()->id,
+            'status' => Borrowing::STATUS_APPROVED,
+            'requested_at' => now()->subDays(2),
+            'due_date' => $todayStart->copy()->subDay(),
+        ]);
+
+        $this->actingAs($borrower)
+            ->get('/borrower/borrowings')
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->where('borrowings.data.0.id', $dueToday->id)
+                ->where('borrowings.data.0.is_overdue', false)
+                ->where('borrowings.data.1.id', $overdue->id)
+                ->where('borrowings.data.1.is_overdue', true)
+            );
+    }
+
     public function test_borrower_book_browsing_includes_cover_url_and_null_placeholder(): void
     {
         $borrower = User::factory()->create();

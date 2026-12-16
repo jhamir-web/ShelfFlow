@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Events\AdminSidebarCountsChanged;
+use App\Events\FineStatusChanged;
 use App\Models\Book;
 use App\Models\Borrowing;
 use App\Models\Category;
@@ -10,6 +12,7 @@ use App\Models\LibrarySetting;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Event;
 use Tests\TestCase;
 
 class ReturnAndFineTest extends TestCase
@@ -151,10 +154,35 @@ class ReturnAndFineTest extends TestCase
             ->assertForbidden();
 
         // Admin records payment
+        Event::fake([FineStatusChanged::class, AdminSidebarCountsChanged::class]);
         $this->actingAs($admin)
             ->post("/admin/fines/{$fine->id}/pay")
             ->assertRedirect();
 
+        Event::assertDispatched(
+            FineStatusChanged::class,
+            fn ($event) => $event->fineId === $fine->id
+                && $event->borrowerId === $borrower->id
+                && $event->status === Fine::STATUS_PAID
+                && $event->broadcastOn()[0]->name === "private-App.Models.User.{$borrower->id}"
+                && $event->broadcastWith() === [
+                    'activity' => 'fine_paid',
+                    'fine_id' => $fine->id,
+                    'status' => Fine::STATUS_PAID,
+                ],
+        );
+        Event::assertDispatched(
+            AdminSidebarCountsChanged::class,
+            fn ($event) => $event->activity === 'fine_paid',
+        );
+
+        $this->actingAs($admin)
+            ->from('/admin/fines')
+            ->post("/admin/fines/{$fine->id}/pay")
+            ->assertSessionHasErrors('fine');
+
+        Event::assertDispatchedTimes(FineStatusChanged::class, 1);
+        Event::assertDispatchedTimes(AdminSidebarCountsChanged::class, 1);
         $this->assertSame(Fine::STATUS_PAID, $fine->fresh()->status);
         $this->assertFalse($borrower->fresh()->hasUnpaidFines());
 

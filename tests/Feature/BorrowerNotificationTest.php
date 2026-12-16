@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Book;
 use App\Models\Borrowing;
 use App\Models\Category;
+use App\Models\LibrarySetting;
 use App\Models\Notification;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -89,6 +90,7 @@ class BorrowerNotificationTest extends TestCase
     {
         $borrower = User::factory()->create();
         $otherBorrower = User::factory()->create();
+        LibrarySetting::current()->update(['fine_rate_per_working_day' => 12.5]);
         $category = Category::create(['name' => 'General']);
         $book = Book::create([
             'title' => 'Clean Code',
@@ -108,13 +110,15 @@ class BorrowerNotificationTest extends TestCase
             'due_date' => now('Asia/Manila')->subDays(2),
         ]);
 
-        // Visit notifications twice -> overdue reminder created only once
+        // The borrowing list should notify the borrower before they return the book.
+        $this->actingAs($borrower)->get('/borrower/borrowings')->assertOk();
         $this->actingAs($borrower)->get('/borrower/notifications')->assertOk();
-        $this->actingAs($borrower)->get('/borrower/notifications')->assertOk();
+        $this->actingAs($borrower)->get('/borrower/borrowings')->assertOk();
 
         $this->assertSame(1, Notification::where('user_id', $borrower->id)->where('type', 'overdue')->count());
 
         $notification = Notification::where('user_id', $borrower->id)->firstOrFail();
+        $this->assertStringContainsString('₱12.50 per working day', $notification->message);
 
         // Other borrower cannot mark it read
         $this->actingAs($otherBorrower)

@@ -5,6 +5,12 @@ import { router, usePage } from '@inertiajs/vue3';
 import { useConnectionStatus, useEcho } from '@laravel/echo-vue';
 import { onBeforeUnmount, watch } from 'vue';
 
+interface FineStatusPayload {
+    activity: string;
+    fine_id: number;
+    status: string;
+}
+
 const page = usePage<SharedData>();
 const user = page.props?.auth?.user;
 const isAdmin = user?.role === 'admin' && user.is_active;
@@ -14,7 +20,7 @@ const pendingAdminRefreshProps = new Set<string>();
 
 const refreshAdminSidebarCounts = (payload?: { activity?: string }) => {
     pendingAdminRefreshProps.add('adminSidebarCounts');
-    if (payload?.activity && payload.activity !== 'charge_paid') {
+    if (payload?.activity && payload.activity !== 'charge_paid' && payload.activity !== 'fine_paid') {
         getBorrowingRealtimeProps().forEach((item) => pendingAdminRefreshProps.add(item));
     }
 
@@ -48,12 +54,15 @@ if (isAdmin) {
         if (countsRefreshTimer !== null) clearTimeout(countsRefreshTimer);
     });
 } else if (user?.role === 'borrower') {
-    useEcho<BorrowingLifecyclePayload>(
+    useEcho<BorrowingLifecyclePayload | FineStatusPayload>(
         `App.Models.User.${user.id}`,
-        '.borrowing.lifecycle',
-        () => {
-            const only = getBorrowingRealtimeProps();
-            if (only.length > 0) router.reload({ only });
+        ['.borrowing.lifecycle', '.fine.status.changed'],
+        (payload) => {
+            const only = new Set(getBorrowingRealtimeProps(payload.activity));
+            if (payload.activity === 'return_processed' || payload.activity === 'fine_paid') {
+                only.add('unpaidFinesCount');
+            }
+            if (only.size > 0) router.reload({ only: [...only] });
         },
         [],
         'private',

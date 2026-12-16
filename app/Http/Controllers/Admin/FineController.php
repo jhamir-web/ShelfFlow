@@ -4,8 +4,12 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Fine;
+use App\Services\BorrowingLifecycleBroadcaster;
+use App\Services\FineStatusBroadcaster;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -48,19 +52,40 @@ class FineController extends Controller
         ]);
     }
 
-    public function markPaid(Request $request, Fine $fine): RedirectResponse
-    {
+    public function markPaid(
+        Request $request,
+        Fine $fine,
+        FineStatusBroadcaster $realtime,
+        BorrowingLifecycleBroadcaster $sidebarRealtime,
+    ): RedirectResponse {
         if ($fine->status === Fine::STATUS_PAID) {
             return back()->withErrors([
                 'fine' => 'This fine has already been marked as paid.',
             ]);
         }
 
-        $fine->update([
-            'status' => Fine::STATUS_PAID,
-            'paid_at' => now(),
-            'recorded_by' => $request->user()->id,
-        ]);
+        DB::transaction(function () use ($fine, $request) {
+            $lockedFine = Fine::query()
+                ->whereKey($fine->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($lockedFine->status !== Fine::STATUS_UNPAID) {
+                throw ValidationException::withMessages([
+                    'fine' => 'This fine has already been marked as paid.',
+                ]);
+            }
+
+            $lockedFine->update([
+                'status' => Fine::STATUS_PAID,
+                'paid_at' => now(),
+                'recorded_by' => $request->user()->id,
+            ]);
+        });
+
+        $fine->refresh();
+        $realtime->broadcast($fine);
+        $sidebarRealtime->broadcastSidebarCountsChanged('fine_paid');
 
         return back()->with('success', 'Fine payment recorded successfully.');
     }

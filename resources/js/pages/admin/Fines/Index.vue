@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import InputError from '@/components/InputError.vue';
 import StatusBadge from '@/components/StatusBadge.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -6,7 +7,7 @@ import { useDebouncedInertiaSearch } from '@/composables/useDebouncedInertiaSear
 import ShelfFlowLayout from '@/layouts/ShelfFlowLayout.vue';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
-import { Check, LoaderCircle, Receipt, Search } from 'lucide-vue-next';
+import { Check, LoaderCircle, Receipt, Search, X } from 'lucide-vue-next';
 import { ref, watch } from 'vue';
 
 interface FineItem {
@@ -65,6 +66,8 @@ const status = ref(props.filters.status ?? '');
 const search = ref(props.filters.search ?? '');
 const { isLoading: isSearching, hasError: searchFailed, visit: scheduleSearch } = useDebouncedInertiaSearch();
 const payForm = useForm({});
+const selectedFine = ref<FineItem | null>(null);
+const paymentDateLabel = ref('');
 
 const applyFilters = (delay = 0) => {
     scheduleSearch(
@@ -89,8 +92,25 @@ const applyFilters = (delay = 0) => {
 
 watch(search, () => applyFilters(300), { flush: 'sync' });
 
-const markPaid = (id: number) => {
-    payForm.post(route('admin.fines.pay', id), { preserveScroll: true });
+const openPaymentConfirmation = (fine: FineItem) => {
+    selectedFine.value = fine;
+    paymentDateLabel.value = new Date().toLocaleString();
+    payForm.clearErrors();
+};
+
+const closePaymentConfirmation = () => {
+    if (!payForm.processing) selectedFine.value = null;
+};
+
+const confirmPaymentReceived = () => {
+    if (!selectedFine.value) return;
+
+    payForm.post(route('admin.fines.pay', selectedFine.value.id), {
+        preserveScroll: true,
+        onSuccess: () => {
+            selectedFine.value = null;
+        },
+    });
 };
 
 const formatDate = (value: string | null) => {
@@ -193,7 +213,7 @@ const formatDate = (value: string | null) => {
                                         type="button"
                                         size="sm"
                                         :disabled="payForm.processing"
-                                        @click="markPaid(fine.id)"
+                                        @click="openPaymentConfirmation(fine)"
                                         class="h-8 rounded-lg bg-[#2563EB] px-3 text-xs text-white hover:bg-[#1D4ED8]"
                                     >
                                         <Check class="mr-1.5 h-3.5 w-3.5" />
@@ -226,6 +246,69 @@ const formatDate = (value: string | null) => {
                     </template>
                 </div>
             </div>
+
+            <Transition name="shelf-modal">
+                <div
+                    v-if="selectedFine"
+                    class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4"
+                    @click.self="closePaymentConfirmation"
+                >
+                    <div class="shelf-modal-panel w-full max-w-lg rounded-xl bg-white p-6 shadow-xl">
+                        <div class="mb-5 flex items-start justify-between gap-4">
+                            <div>
+                                <h2 class="text-lg font-semibold text-[#0F172A]">Confirm fine payment received</h2>
+                                <p class="mt-1 text-sm text-slate-500">Review the payment before recording it.</p>
+                            </div>
+                            <button
+                                type="button"
+                                aria-label="Close payment dialog"
+                                :disabled="payForm.processing"
+                                @click="closePaymentConfirmation"
+                            >
+                                <X class="h-5 w-5 text-slate-400" />
+                            </button>
+                        </div>
+
+                        <dl class="grid grid-cols-2 gap-x-4 gap-y-3 rounded-lg bg-slate-50 p-4 text-sm">
+                            <dt class="text-slate-500">Borrower</dt>
+                            <dd class="text-right font-medium text-[#0F172A]">
+                                {{ selectedFine.user?.name ?? selectedFine.borrowing.borrower_name ?? 'Deleted borrower' }}
+                            </dd>
+                            <dt class="text-slate-500">Book</dt>
+                            <dd class="text-right font-medium text-[#0F172A]">{{ selectedFine.borrowing.book.title }}</dd>
+                            <dt class="text-slate-500">Overdue</dt>
+                            <dd class="text-right text-[#0F172A]">
+                                {{ selectedFine.overdue_days }} {{ selectedFine.overdue_days === 1 ? 'day' : 'days' }}
+                            </dd>
+                            <dt class="text-slate-500">Total due</dt>
+                            <dd class="text-right font-medium text-[#0F172A]">₱{{ selectedFine.amount }}</dd>
+                            <dt class="text-slate-500">Payment received</dt>
+                            <dd class="text-right font-semibold text-emerald-700">₱{{ selectedFine.amount }}</dd>
+                            <dt class="text-slate-500">Payment date</dt>
+                            <dd class="text-right text-[#0F172A]">{{ paymentDateLabel }}</dd>
+                        </dl>
+
+                        <form class="mt-4 space-y-4" @submit.prevent="confirmPaymentReceived">
+                            <InputError :message="payForm.errors.fine" />
+                            <div class="flex justify-end gap-2">
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    class="rounded-lg border-slate-300"
+                                    :disabled="payForm.processing"
+                                    @click="closePaymentConfirmation"
+                                >
+                                    Cancel
+                                </Button>
+                                <Button type="submit" :disabled="payForm.processing" class="rounded-lg bg-[#2563EB] text-white hover:bg-[#1D4ED8]">
+                                    <LoaderCircle v-if="payForm.processing" class="mr-2 h-4 w-4 animate-spin" />
+                                    Confirm Payment Received
+                                </Button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </Transition>
         </div>
     </ShelfFlowLayout>
 </template>

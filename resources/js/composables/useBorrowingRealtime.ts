@@ -12,17 +12,25 @@ export interface BorrowingLifecyclePayload {
     available_copies: number;
 }
 
-const borrowingRealtimeProps = new Map<symbol, string[]>();
+interface RealtimeRegistration {
+    props: string[];
+    activities?: string[];
+}
 
-export function getBorrowingRealtimeProps(): string[] {
+const borrowingRealtimeProps = new Map<symbol, RealtimeRegistration>();
+
+export function getBorrowingRealtimeProps(activity?: string): string[] {
     const props = new Set<string>();
-    borrowingRealtimeProps.forEach((items) => items.forEach((item) => props.add(item)));
+    borrowingRealtimeProps.forEach((registration) => {
+        if (activity && registration.activities && !registration.activities.includes(activity)) return;
+        registration.props.forEach((item) => props.add(item));
+    });
 
     return [...props];
 }
 
-export function useBorrowingRealtime(only: string[]) {
+export function useBorrowingRealtime(only: string[], activities?: string[]) {
     const key = Symbol('borrowing-realtime-props');
-    borrowingRealtimeProps.set(key, only);
+    borrowingRealtimeProps.set(key, { props: only, activities });
     onBeforeUnmount(() => borrowingRealtimeProps.delete(key));
 }

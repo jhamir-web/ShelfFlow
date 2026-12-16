@@ -29,6 +29,7 @@ export interface SharedData extends PageProps {
         temporaryPassword?: string | null;
     };
     idleTimeoutSeconds: number;
+    unpaidFinesCount?: number;
     ziggy: {
         location: string;
         url: string;
@@ -45,6 +46,7 @@ export interface AdminSidebarCounts {
     pendingBorrowings: number;
     pendingReturns: number;
     unpaidCharges: number;
+    unpaidFines: number;
 }
 
 export interface AdminActivityNotification {

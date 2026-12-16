@@ -19,9 +19,11 @@ use Inertia\Response;
 
 class BorrowingController extends Controller
 {
-    public function index(Request $request): Response
+    public function index(Request $request, NotificationService $notificationService): Response
     {
+        $notificationService->syncDueAndOverdueReminders($request->user());
         $status = (string) $request->query('status', '');
+        $todayStart = now('Asia/Manila')->startOfDay();
 
         $borrowings = $request->user()
             ->borrowings()
@@ -43,6 +45,16 @@ class BorrowingController extends Controller
             ])
             ->latest('requested_at')
             ->paginate(10)
+            ->through(function (Borrowing $borrowing) use ($todayStart) {
+                $borrowing->setAttribute(
+                    'is_overdue',
+                    $borrowing->status === Borrowing::STATUS_APPROVED
+                        && $borrowing->due_date !== null
+                        && $borrowing->due_date->lt($todayStart),
+                );
+
+                return $borrowing;
+            })
             ->withQueryString();
 
         return Inertia::render('borrower/Borrowings/Index', [

@@ -113,7 +113,7 @@ const adminNav: NavItem[] = [
     { label: 'Borrow Requests', icon: ClipboardList, routeName: 'admin.borrowings.index', badgeKey: 'pendingBorrowings' },
     { label: 'Active Borrowings', icon: BookMarked, routeName: 'admin.borrowings.active' },
     { label: 'Return Management', icon: RotateCcw, routeName: 'admin.returns.index', badgeKey: 'pendingReturns' },
-    { label: 'Fines', icon: Receipt, routeName: 'admin.fines.index' },
+    { label: 'Fines', icon: Receipt, routeName: 'admin.fines.index', badgeKey: 'unpaidFines' },
     { label: 'Book Charges', icon: Receipt, routeName: 'admin.charges.index', badgeKey: 'unpaidCharges' },
     { label: 'Reports', icon: FileBarChart, routeName: 'admin.reports.index' },
     { label: 'System Settings', icon: Settings, routeName: 'admin.settings.edit' },
@@ -139,7 +139,11 @@ const navItems = computed(() => {
             ...item,
             href: hasRoute ? route(item.routeName!) : undefined,
             active: hasRoute ? route().current(item.routeName!) : false,
-            badgeCount: item.badgeKey && adminSidebarCounts.value ? adminSidebarCounts.value[item.badgeKey] : 0,
+            badgeCount: item.badgeKey && adminSidebarCounts.value
+                ? adminSidebarCounts.value[item.badgeKey]
+                : item.routeName === 'borrower.fines.index'
+                  ? Number(page.props.unpaidFinesCount ?? 0)
+                  : 0,
         };
     });
 });

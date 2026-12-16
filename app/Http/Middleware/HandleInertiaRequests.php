@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Models\BookCharge;
 use App\Models\Borrowing;
+use App\Models\Fine;
 use App\Models\Notification;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Http\Request;
@@ -45,6 +46,9 @@ class HandleInertiaRequests extends Middleware
         $user = $request->user();
         $unreadNotificationsCount = 0;
         $adminNotifications = [];
+        $unpaidFinesCount = $user && $user->isBorrower()
+            ? fn () => $user->fines()->where('status', Fine::STATUS_UNPAID)->count()
+            : 0;
 
         if ($user && $user->isBorrower()) {
             $unreadNotificationsCount = $user->notifications()->whereNull('read_at')->count();
@@ -72,6 +76,9 @@ class HandleInertiaRequests extends Middleware
                 'unpaidCharges' => BookCharge::query()
                     ->where('status', BookCharge::STATUS_UNPAID)
                     ->count(),
+                'unpaidFines' => Fine::query()
+                    ->where('status', Fine::STATUS_UNPAID)
+                    ->count(),
             ]
             : null;
 
@@ -92,6 +99,7 @@ class HandleInertiaRequests extends Middleware
             ],
             'idleTimeoutSeconds' => (int) config('session.idle_timeout', 15) * 60,
             'unreadNotificationsCount' => $unreadNotificationsCount,
+            'unpaidFinesCount' => $unpaidFinesCount,
             'adminNotifications' => $adminNotifications,
             'adminSidebarCounts' => $adminSidebarCounts,
         ]);

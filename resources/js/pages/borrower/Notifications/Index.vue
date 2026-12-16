@@ -36,6 +36,8 @@ const breadcrumbs: BreadcrumbItem[] = [
 
 const form = useForm({});
 
+const isUrgent = (notification: NotificationItem) => notification.type === 'overdue';
+
 const markAsRead = (id: number) => {
     form.post(route('borrower.notifications.read', id), { preserveScroll: true });
 };
@@ -90,7 +92,13 @@ const formatDate = (value: string) => {
                         :key="item.id"
                         :class="[
                             'flex items-start justify-between gap-4 px-6 py-4 transition-colors',
-                            !item.read_at ? 'bg-blue-50/40' : 'bg-white',
+                            isUrgent(item)
+                                ? !item.read_at
+                                    ? 'bg-red-50/70 dark:bg-red-950/30'
+                                    : 'bg-red-50/30 dark:bg-red-950/20'
+                                : !item.read_at
+                                  ? 'bg-blue-50/40'
+                                  : 'bg-white',
                         ]"
                     >
                         <div class="min-w-0 flex-1">
@@ -103,11 +111,37 @@ const formatDate = (value: string) => {
                                     leave-from-class="scale-100 opacity-100"
                                     leave-to-class="scale-75 opacity-0"
                                 >
-                                    <span v-if="!item.read_at" class="h-2 w-2 shrink-0 rounded-full bg-[#2563EB]" />
+                                    <span
+                                        v-if="!item.read_at"
+                                        :class="[
+                                            'h-2 w-2 shrink-0 rounded-full',
+                                            isUrgent(item) ? 'bg-red-600 dark:bg-red-400' : 'bg-[#2563EB]',
+                                        ]"
+                                    />
                                 </Transition>
-                                <p class="break-words font-semibold text-[#0F172A]">{{ item.title }}</p>
+                                <p
+                                    :class="[
+                                        'break-words font-semibold',
+                                        isUrgent(item) ? 'text-red-800 dark:text-red-200' : 'text-[#0F172A]',
+                                    ]"
+                                >
+                                    {{ item.title }}
+                                </p>
+                                <span
+                                    v-if="isUrgent(item)"
+                                    class="rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-red-700 dark:bg-red-900/60 dark:text-red-200"
+                                >
+                                    Urgent
+                                </span>
                             </div>
-                            <p class="mt-1 break-words text-sm text-slate-600">{{ item.message }}</p>
+                            <p
+                                :class="[
+                                    'mt-1 break-words text-sm',
+                                    isUrgent(item) ? 'text-red-800 dark:text-red-200' : 'text-slate-600',
+                                ]"
+                            >
+                                {{ item.message }}
+                            </p>
                             <p class="mt-1.5 text-xs text-slate-400">{{ formatDate(item.created_at) }}</p>
                         </div>
 

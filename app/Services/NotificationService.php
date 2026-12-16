@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Borrowing;
+use App\Models\LibrarySetting;
 use App\Models\Notification;
 use App\Models\User;
 
@@ -60,17 +61,22 @@ class NotificationService
             ->where('status', Borrowing::STATUS_APPROVED)
             ->where('due_date', '<=', $tomorrowEnd)
             ->get(['id', 'user_id', 'book_id', 'due_date']);
+        $fineRate = null;
 
         foreach ($approvedBorrowings as $borrowing) {
             $title = $borrowing->book?->title ?? 'Borrowed Book';
             $dueFormatted = $borrowing->due_date->timezone('Asia/Manila')->format('M d, Y');
 
             if ($borrowing->due_date->lt($todayStart)) {
+                if ($fineRate === null) {
+                    $fineRate = number_format((float) LibrarySetting::current()->fine_rate_per_working_day, 2);
+                }
+
                 $this->notify(
                     $user->id,
                     'overdue',
                     'Book Overdue',
-                    "\"{$title}\" was due on {$dueFormatted}. Please return it to avoid additional ₱5/day fines.",
+                    "\"{$title}\" was due on {$dueFormatted}. Please return it to avoid additional fines of ₱{$fineRate} per working day.",
                     "overdue:{$borrowing->id}"
                 );
             } elseif ($borrowing->due_date->lte($tomorrowEnd)) {
