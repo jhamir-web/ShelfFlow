@@ -37,6 +37,10 @@ class BorrowingController extends Controller
             ->when($status !== '', function ($query) use ($status) {
                 $query->where('status', $status);
             })
+            ->orderByRaw('CASE WHEN status = ? THEN 0 WHEN status = ? THEN 1 ELSE 2 END', [
+                Borrowing::STATUS_APPROVED,
+                Borrowing::STATUS_PENDING,
+            ])
             ->latest('requested_at')
             ->paginate(10)
             ->withQueryString();

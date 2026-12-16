@@ -45,7 +45,6 @@ interface NavItem {
     href?: string;
     active?: boolean;
     badgeKey?: keyof AdminSidebarCounts;
-    badgeColor?: 'red' | 'amber' | 'blue';
     badgeCount?: number;
 }
 
@@ -111,11 +110,11 @@ const adminNav: NavItem[] = [
     { label: 'Books Management', icon: BookOpen, routeName: 'admin.books.index' },
     { label: 'Categories', icon: FolderTree, routeName: 'admin.categories.index' },
     { label: 'Borrowers', icon: Users, routeName: 'admin.borrowers.index' },
-    { label: 'Borrow Requests', icon: ClipboardList, routeName: 'admin.borrowings.index', badgeKey: 'pendingBorrowings', badgeColor: 'red' },
+    { label: 'Borrow Requests', icon: ClipboardList, routeName: 'admin.borrowings.index', badgeKey: 'pendingBorrowings' },
     { label: 'Active Borrowings', icon: BookMarked, routeName: 'admin.borrowings.active' },
-    { label: 'Return Management', icon: RotateCcw, routeName: 'admin.returns.index', badgeKey: 'pendingReturns', badgeColor: 'amber' },
+    { label: 'Return Management', icon: RotateCcw, routeName: 'admin.returns.index', badgeKey: 'pendingReturns' },
     { label: 'Fines', icon: Receipt, routeName: 'admin.fines.index' },
-    { label: 'Book Charges', icon: Receipt, routeName: 'admin.charges.index', badgeKey: 'unpaidCharges', badgeColor: 'blue' },
+    { label: 'Book Charges', icon: Receipt, routeName: 'admin.charges.index', badgeKey: 'unpaidCharges' },
     { label: 'Reports', icon: FileBarChart, routeName: 'admin.reports.index' },
     { label: 'System Settings', icon: Settings, routeName: 'admin.settings.edit' },
     { label: 'My Profile', icon: User, routeName: 'profile.edit' },
@@ -147,17 +146,12 @@ const navItems = computed(() => {
 
 const badgeText = (count: number) => (count > 99 ? '99+' : String(count));
 
-const badgeClasses = (color?: NavItem['badgeColor'], compact = false) => {
+const badgeClasses = (compact = false) => {
     const base = compact
         ? 'inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full px-0.5 text-[8px] font-semibold leading-none'
         : 'inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1 text-[10px] font-semibold leading-none';
-    const colors = {
-        red: 'bg-red-100 text-red-700 dark:bg-red-900/70 dark:text-red-200',
-        amber: 'bg-amber-100 text-amber-800 dark:bg-amber-900/70 dark:text-amber-200',
-        blue: 'bg-blue-100 text-blue-700 dark:bg-blue-900/70 dark:text-blue-200',
-    };
 
-    return `${base} ${colors[color ?? 'blue']}`;
+    return `${base} bg-red-100 text-red-700 dark:bg-red-900/70 dark:text-red-200`;
 };
 
 const navItemTitle = (item: NavItem) => {
@@ -247,14 +241,14 @@ const logout = () => {
                             />
                             <span
                                 v-if="item.badgeCount && sidebarCollapsed && !mobileMenuOpen"
-                                :class="[badgeClasses(item.badgeColor, true), 'absolute -right-3 -top-2']"
+                                :class="[badgeClasses(true), 'absolute -right-3 -top-2']"
                             >
                                 {{ badgeText(item.badgeCount) }}
                             </span>
                         </span>
                         <span v-show="!sidebarCollapsed || mobileMenuOpen" class="flex min-w-0 flex-1 items-center justify-between gap-2">
                             <span class="truncate">{{ item.label }}</span>
-                            <span v-if="item.badgeCount" :class="badgeClasses(item.badgeColor)">
+                            <span v-if="item.badgeCount" :class="badgeClasses()">
                                 {{ badgeText(item.badgeCount) }}
                             </span>
                         </span>

@@ -355,6 +355,53 @@ class BorrowingWorkflowTest extends TestCase
             );
     }
 
+    public function test_borrower_my_borrowings_lists_active_then_pending_before_other_statuses(): void
+    {
+        $borrower = User::factory()->create();
+
+        $approved = Borrowing::create([
+            'user_id' => $borrower->id,
+            'book_id' => $this->createBook()->id,
+            'status' => Borrowing::STATUS_APPROVED,
+            'requested_at' => now()->subDays(5),
+        ]);
+        $olderPending = Borrowing::create([
+            'user_id' => $borrower->id,
+            'book_id' => $this->createBook()->id,
+            'status' => Borrowing::STATUS_PENDING,
+            'requested_at' => now()->subDays(4),
+        ]);
+        $newerPending = Borrowing::create([
+            'user_id' => $borrower->id,
+            'book_id' => $this->createBook()->id,
+            'status' => Borrowing::STATUS_PENDING,
+            'requested_at' => now()->subDays(3),
+        ]);
+        $rejected = Borrowing::create([
+            'user_id' => $borrower->id,
+            'book_id' => $this->createBook()->id,
+            'status' => Borrowing::STATUS_REJECTED,
+            'requested_at' => now(),
+        ]);
+        $returned = Borrowing::create([
+            'user_id' => $borrower->id,
+            'book_id' => $this->createBook()->id,
+            'status' => Borrowing::STATUS_RETURNED,
+            'requested_at' => now()->subDay(),
+        ]);
+
+        $this->actingAs($borrower)
+            ->get('/borrower/borrowings')
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->where('borrowings.data.0.id', $approved->id)
+                ->where('borrowings.data.1.id', $newerPending->id)
+                ->where('borrowings.data.2.id', $olderPending->id)
+                ->where('borrowings.data.3.id', $rejected->id)
+                ->where('borrowings.data.4.id', $returned->id)
+            );
+    }
+
     public function test_borrower_book_browsing_includes_cover_url_and_null_placeholder(): void
     {
         $borrower = User::factory()->create();
