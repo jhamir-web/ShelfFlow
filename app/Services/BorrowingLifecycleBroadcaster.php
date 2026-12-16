@@ -2,11 +2,21 @@
 
 namespace App\Services;
 
+use App\Events\AdminSidebarCountsChanged;
 use App\Events\BorrowingStatusChanged;
 use Throwable;
 
 class BorrowingLifecycleBroadcaster
 {
+    public function broadcastSidebarCountsChanged(string $activity): void
+    {
+        try {
+            event(new AdminSidebarCountsChanged($activity));
+        } catch (Throwable $exception) {
+            report($exception);
+        }
+    }
+
     public function broadcast(
         string $activity,
         int $borrowingId,

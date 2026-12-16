@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { type BreadcrumbItem } from '@/types';
+import { type AdminSidebarCounts, type BreadcrumbItem, type SharedData } from '@/types';
 import { useAppearance } from '@/composables/useAppearance';
 import { Link, router, usePage } from '@inertiajs/vue3';
 import { onClickOutside } from '@vueuse/core';
@@ -34,15 +34,6 @@ interface Props {
     breadcrumbs?: BreadcrumbItem[];
 }
 
-interface AdminActivityNotification {
-    id: number;
-    type: string;
-    title: string;
-    message: string;
-    read_at: string | null;
-    created_at: string;
-}
-
 withDefaults(defineProps<Props>(), {
     breadcrumbs: () => [],
 });
@@ -53,15 +44,17 @@ interface NavItem {
     routeName?: string;
     href?: string;
     active?: boolean;
+    badgeKey?: keyof AdminSidebarCounts;
+    badgeColor?: 'red' | 'amber' | 'blue';
+    badgeCount?: number;
 }
 
-const page = usePage();
-const user = computed(() => (page.props.auth as any)?.user ?? null);
+const page = usePage<SharedData>();
+const user = computed(() => page.props.auth?.user ?? null);
 const isAdmin = computed(() => user.value?.role === 'admin');
-const adminNotifications = computed(
-    () => (page.props.adminNotifications as AdminActivityNotification[] | undefined) ?? [],
-);
+const adminNotifications = computed(() => page.props.adminNotifications ?? []);
 const unreadNotificationsCount = computed(() => Number(page.props.unreadNotificationsCount ?? 0));
+const adminSidebarCounts = computed(() => page.props.adminSidebarCounts ?? null);
 const { isDark, updateAppearance } = useAppearance();
 
 const sidebarCollapsed = ref(false);
@@ -118,11 +111,11 @@ const adminNav: NavItem[] = [
     { label: 'Books Management', icon: BookOpen, routeName: 'admin.books.index' },
     { label: 'Categories', icon: FolderTree, routeName: 'admin.categories.index' },
     { label: 'Borrowers', icon: Users, routeName: 'admin.borrowers.index' },
-    { label: 'Borrow Requests', icon: ClipboardList, routeName: 'admin.borrowings.index' },
+    { label: 'Borrow Requests', icon: ClipboardList, routeName: 'admin.borrowings.index', badgeKey: 'pendingBorrowings', badgeColor: 'red' },
     { label: 'Active Borrowings', icon: BookMarked, routeName: 'admin.borrowings.active' },
-    { label: 'Return Management', icon: RotateCcw, routeName: 'admin.returns.index' },
+    { label: 'Return Management', icon: RotateCcw, routeName: 'admin.returns.index', badgeKey: 'pendingReturns', badgeColor: 'amber' },
     { label: 'Fines', icon: Receipt, routeName: 'admin.fines.index' },
-    { label: 'Book Charges', icon: Receipt, routeName: 'admin.charges.index' },
+    { label: 'Book Charges', icon: Receipt, routeName: 'admin.charges.index', badgeKey: 'unpaidCharges', badgeColor: 'blue' },
     { label: 'Reports', icon: FileBarChart, routeName: 'admin.reports.index' },
     { label: 'System Settings', icon: Settings, routeName: 'admin.settings.edit' },
     { label: 'My Profile', icon: User, routeName: 'profile.edit' },
@@ -147,9 +140,31 @@ const navItems = computed(() => {
             ...item,
             href: hasRoute ? route(item.routeName!) : undefined,
             active: hasRoute ? route().current(item.routeName!) : false,
+            badgeCount: item.badgeKey && adminSidebarCounts.value ? adminSidebarCounts.value[item.badgeKey] : 0,
         };
     });
 });
+
+const badgeText = (count: number) => (count > 99 ? '99+' : String(count));
+
+const badgeClasses = (color?: NavItem['badgeColor'], compact = false) => {
+    const base = compact
+        ? 'inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full px-0.5 text-[8px] font-semibold leading-none'
+        : 'inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1 text-[10px] font-semibold leading-none';
+    const colors = {
+        red: 'bg-red-100 text-red-700 dark:bg-red-900/70 dark:text-red-200',
+        amber: 'bg-amber-100 text-amber-800 dark:bg-amber-900/70 dark:text-amber-200',
+        blue: 'bg-blue-100 text-blue-700 dark:bg-blue-900/70 dark:text-blue-200',
+    };
+
+    return `${base} ${colors[color ?? 'blue']}`;
+};
+
+const navItemTitle = (item: NavItem) => {
+    if (!sidebarCollapsed.value) return undefined;
+    if (item.badgeCount) return `${item.label}: ${item.badgeCount}`;
+    return item.label;
+};
 
 const logout = () => {
     router.post(route('logout'));
@@ -223,13 +238,26 @@ const logout = () => {
                                 ? 'shelf-nav-active text-sidebar-accent-foreground'
                                 : 'text-sidebar-foreground hover:bg-accent hover:text-foreground',
                         ]"
-                        :title="sidebarCollapsed ? item.label : undefined"
+                        :title="navItemTitle(item)"
                     >
-                        <component
-                            :is="item.icon"
-                            :class="['h-5 w-5 shrink-0 transition-colors duration-200', item.active ? 'text-sidebar-primary' : 'text-muted-foreground group-hover:text-primary']"
-                        />
-                        <span v-show="!sidebarCollapsed || mobileMenuOpen" class="truncate">{{ item.label }}</span>
+                        <span class="relative flex h-5 w-5 shrink-0 items-center justify-center">
+                            <component
+                                :is="item.icon"
+                                :class="['h-5 w-5 shrink-0 transition-colors duration-200', item.active ? 'text-sidebar-primary' : 'text-muted-foreground group-hover:text-primary']"
+                            />
+                            <span
+                                v-if="item.badgeCount && sidebarCollapsed && !mobileMenuOpen"
+                                :class="[badgeClasses(item.badgeColor, true), 'absolute -right-3 -top-2']"
+                            >
+                                {{ badgeText(item.badgeCount) }}
+                            </span>
+                        </span>
+                        <span v-show="!sidebarCollapsed || mobileMenuOpen" class="flex min-w-0 flex-1 items-center justify-between gap-2">
+                            <span class="truncate">{{ item.label }}</span>
+                            <span v-if="item.badgeCount" :class="badgeClasses(item.badgeColor)">
+                                {{ badgeText(item.badgeCount) }}
+                            </span>
+                        </span>
                     </Link>
 
                     <div

@@ -2,6 +2,8 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\BookCharge;
+use App\Models\Borrowing;
 use App\Models\Notification;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Http\Request;
@@ -58,6 +60,20 @@ class HandleInertiaRequests extends Middleware
                 ->whereNull('read_at')
                 ->count();
         }
+        $adminSidebarCounts = $user && $user->isAdmin() && $user->is_active
+            ? fn () => [
+                'pendingBorrowings' => Borrowing::query()
+                    ->where('status', Borrowing::STATUS_PENDING)
+                    ->count(),
+                'pendingReturns' => Borrowing::query()
+                    ->where('status', Borrowing::STATUS_APPROVED)
+                    ->where('return_status', Borrowing::RETURN_REQUESTED)
+                    ->count(),
+                'unpaidCharges' => BookCharge::query()
+                    ->where('status', BookCharge::STATUS_UNPAID)
+                    ->count(),
+            ]
+            : null;
 
         return array_merge(parent::share($request), [
             'name' => config('app.name'),
@@ -77,6 +93,7 @@ class HandleInertiaRequests extends Middleware
             'idleTimeoutSeconds' => (int) config('session.idle_timeout', 15) * 60,
             'unreadNotificationsCount' => $unreadNotificationsCount,
             'adminNotifications' => $adminNotifications,
+            'adminSidebarCounts' => $adminSidebarCounts,
         ]);
     }
 }

@@ -312,6 +312,49 @@ class BorrowingWorkflowTest extends TestCase
         $this->actingAs($admin)->get('/borrower/borrowings')->assertForbidden();
     }
 
+    public function test_admin_borrow_requests_lists_pending_requests_before_other_statuses(): void
+    {
+        $admin = $this->createAdmin();
+        $borrower = User::factory()->create();
+        $book = $this->createBook();
+
+        $olderPending = Borrowing::create([
+            'user_id' => $borrower->id,
+            'book_id' => $book->id,
+            'status' => Borrowing::STATUS_PENDING,
+            'requested_at' => now()->subDays(5),
+        ]);
+        $newerPending = Borrowing::create([
+            'user_id' => $borrower->id,
+            'book_id' => $book->id,
+            'status' => Borrowing::STATUS_PENDING,
+            'requested_at' => now()->subDays(3),
+        ]);
+        $approved = Borrowing::create([
+            'user_id' => $borrower->id,
+            'book_id' => $book->id,
+            'status' => Borrowing::STATUS_APPROVED,
+            'requested_at' => now()->subHour(),
+        ]);
+        $rejected = Borrowing::create([
+            'user_id' => $borrower->id,
+            'book_id' => $book->id,
+            'status' => Borrowing::STATUS_REJECTED,
+            'requested_at' => now(),
+        ]);
+
+        $this->actingAs($admin)
+            ->get('/admin/borrowings')
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->where('borrowings.data.0.id', $newerPending->id)
+                ->where('borrowings.data.1.id', $olderPending->id)
+                ->where('borrowings.data.2.id', $rejected->id)
+                ->where('borrowings.data.3.id', $approved->id)
+                ->where('borrowings.data.0.status', Borrowing::STATUS_PENDING)
+            );
+    }
+
     public function test_borrower_book_browsing_includes_cover_url_and_null_placeholder(): void
     {
         $borrower = User::factory()->create();

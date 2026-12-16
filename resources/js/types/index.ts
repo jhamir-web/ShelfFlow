@@ -36,6 +36,24 @@ export interface SharedData extends PageProps {
         defaults: Record<string, unknown>;
         routes: Record<string, string>;
     };
+    unreadNotificationsCount?: number;
+    adminNotifications?: AdminActivityNotification[];
+    adminSidebarCounts?: AdminSidebarCounts | null;
+}
+
+export interface AdminSidebarCounts {
+    pendingBorrowings: number;
+    pendingReturns: number;
+    unpaidCharges: number;
+}
+
+export interface AdminActivityNotification {
+    id: number;
+    type: string;
+    title: string;
+    message: string;
+    read_at: string | null;
+    created_at: string;
 }
 
 export interface User {
@@ -48,6 +66,7 @@ export interface User {
     created_at: string;
     updated_at: string;
     must_change_password?: boolean;
+    is_active?: boolean;
 }
 
 export type BreadcrumbItemType = BreadcrumbItem;

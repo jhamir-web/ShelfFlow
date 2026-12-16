@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\BookCharge;
 use App\Models\BookChargePayment;
+use App\Services\BorrowingLifecycleBroadcaster;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -57,7 +58,7 @@ class BookChargeController extends Controller
         ]);
     }
 
-    public function markPaid(Request $request, BookCharge $charge): RedirectResponse
+    public function markPaid(Request $request, BookCharge $charge, BorrowingLifecycleBroadcaster $realtime): RedirectResponse
     {
         $validated = $request->validate([
             'payment_reference' => ['nullable', 'string', 'max:100'],
@@ -93,6 +94,8 @@ class BookChargeController extends Controller
                 'paid_by' => $request->user()->id,
             ]);
         });
+
+        $realtime->broadcastSidebarCountsChanged('charge_paid');
 
         return back()->with('success', 'Book charge payment recorded successfully.');
     }

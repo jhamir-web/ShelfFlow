@@ -8,5 +8,5 @@ Broadcast::channel('App.Models.User.{id}', function (User $user, string $id) {
 });
 
 Broadcast::channel('admin', function (User $user) {
-    return $user->isAdmin();
+    return $user->isAdmin() && $user->is_active;
 });

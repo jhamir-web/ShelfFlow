@@ -50,6 +50,7 @@ class BorrowingController extends Controller
                         });
                 });
             })
+            ->orderByRaw('CASE WHEN status = ? THEN 0 ELSE 1 END', [Borrowing::STATUS_PENDING])
             ->latest('requested_at')
             ->paginate(10)
             ->withQueryString();

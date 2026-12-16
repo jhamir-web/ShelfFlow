@@ -1,8 +1,6 @@
-import type { SharedData } from '@/types';
-import { router, usePage } from '@inertiajs/vue3';
-import { useEcho } from '@laravel/echo-vue';
+import { onBeforeUnmount } from 'vue';
 
-interface BorrowingLifecyclePayload {
+export interface BorrowingLifecyclePayload {
     activity: string;
     borrowing_id: number;
     borrower_id: number;
@@ -14,20 +12,17 @@ interface BorrowingLifecyclePayload {
     available_copies: number;
 }
 
-export function useBorrowingRealtime(only: string[]) {
-    const page = usePage<SharedData>();
-    const user = page.props.auth.user;
-    const channel = user.role === 'admin' ? 'admin' : `App.Models.User.${user.id}`;
+const borrowingRealtimeProps = new Map<symbol, string[]>();
 
-    useEcho<BorrowingLifecyclePayload>(
-        channel,
-        '.borrowing.lifecycle',
-        () => {
-            router.reload({
-                only,
-            });
-        },
-        [],
-        'private',
-    );
+export function getBorrowingRealtimeProps(): string[] {
+    const props = new Set<string>();
+    borrowingRealtimeProps.forEach((items) => items.forEach((item) => props.add(item)));
+
+    return [...props];
+}
+
+export function useBorrowingRealtime(only: string[]) {
+    const key = Symbol('borrowing-realtime-props');
+    borrowingRealtimeProps.set(key, only);
+    onBeforeUnmount(() => borrowingRealtimeProps.delete(key));
 }
