@@ -289,6 +289,7 @@ const deleteBorrower = () => {
                     <p class="mt-2 text-sm text-slate-600">
                         Permanently delete <strong>{{ borrower.name }}</strong> ({{ borrower.email }})? Active borrowings must first be resolved. Historical borrowing and financial records will be retained.
                     </p>
+                    <InputError :message="deleteForm.errors.account" />
                     <div class="mt-6 flex justify-end gap-2">
                         <Button type="button" variant="outline" :disabled="deleteForm.processing" @click="showDeleteModal = false">Cancel</Button>
                         <Button type="button" variant="destructive" :disabled="deleteForm.processing" @click="deleteBorrower">

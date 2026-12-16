@@ -210,6 +210,8 @@ const formatDate = (value: string | null) => {
                                     <a
                                         v-else-if="charge.payment"
                                         :href="route('admin.charges.receipt', charge.id)"
+                                        target="_blank"
+                                        rel="noopener noreferrer"
                                         class="text-xs font-medium text-[#2563EB] hover:underline"
                                     >
                                         View receipt · Paid {{ formatDate(charge.paid_at) }}

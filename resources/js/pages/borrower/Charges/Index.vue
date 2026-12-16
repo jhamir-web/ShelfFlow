@@ -118,6 +118,8 @@ const formatDate = (value: string | null) => {
                                     <a
                                         v-if="charge.payment"
                                         :href="route('borrower.charges.receipt', charge.id)"
+                                        target="_blank"
+                                        rel="noopener noreferrer"
                                         class="mt-1 block text-xs font-medium text-[#2563EB] hover:underline"
                                     >
                                         View receipt

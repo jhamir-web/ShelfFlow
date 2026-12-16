@@ -1,6 +1,15 @@
 <script setup lang="ts">
 import StatusBadge from '@/components/StatusBadge.vue';
 import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogClose,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import { useBorrowingRealtime } from '@/composables/useBorrowingRealtime';
 import ShelfFlowLayout from '@/layouts/ShelfFlowLayout.vue';
 import { type BreadcrumbItem } from '@/types';
@@ -55,6 +64,9 @@ const breadcrumbs: BreadcrumbItem[] = [{ title: 'Borrower', href: route('borrowe
 
 const statusFilter = ref(props.filters.status ?? '');
 const cancelForm = useForm({});
+const returnForm = useForm({});
+const returnConfirmationOpen = ref(false);
+const borrowingToReturn = ref<Borrowing | null>(null);
 
 useBorrowingRealtime(['borrowings']);
 
@@ -69,8 +81,20 @@ const cancelRequest = (borrowing: Borrowing) => {
 };
 
 const requestReturn = (borrowing: Borrowing) => {
-    cancelForm.post(route('borrower.borrowings.return-request', borrowing.id), {
+    borrowingToReturn.value = borrowing;
+    returnConfirmationOpen.value = true;
+};
+
+const confirmReturnRequest = () => {
+    const borrowing = borrowingToReturn.value;
+    if (!borrowing) return;
+
+    returnForm.post(route('borrower.borrowings.return-request', borrowing.id), {
         preserveScroll: true,
+        onSuccess: () => {
+            returnConfirmationOpen.value = false;
+            borrowingToReturn.value = null;
+        },
     });
 };
 
@@ -170,7 +194,7 @@ const formatDate = (value: string | null) => {
                                         v-else-if="item.status === 'approved' && item.return_status === 'none'"
                                         type="button"
                                         size="sm"
-                                        :disabled="cancelForm.processing"
+                                        :disabled="returnForm.processing"
                                         @click="requestReturn(item)"
                                         class="rounded-lg bg-[#2563EB] text-xs text-white hover:bg-[#1D4ED8]"
                                     >
@@ -204,5 +228,25 @@ const formatDate = (value: string | null) => {
                 </div>
             </div>
         </div>
+
+        <Dialog v-model:open="returnConfirmationOpen">
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Request to return this book?</DialogTitle>
+                    <DialogDescription>
+                        This sends a return request to the library. The book will remain checked out until library staff confirm its return.
+                    </DialogDescription>
+                </DialogHeader>
+                <DialogFooter>
+                    <DialogClose as-child>
+                        <Button type="button" variant="outline" :disabled="returnForm.processing">Cancel</Button>
+                    </DialogClose>
+                    <Button type="button" :disabled="returnForm.processing" @click="confirmReturnRequest">
+                        <LoaderCircle v-if="returnForm.processing" class="mr-2 h-4 w-4 animate-spin" />
+                        Confirm return request
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
     </ShelfFlowLayout>
 </template>

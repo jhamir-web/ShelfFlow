@@ -19,12 +19,20 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
-const passwordInput = ref<HTMLInputElement | null>(null);
 const isDeleteDialogOpen = ref(false);
+const lastAccountError = ref<string | null>(null);
 
 const form = useForm({
     password: '',
 });
+
+const notifyDeletionError = (message: string) => {
+    window.dispatchEvent(
+        new CustomEvent('shelfflow:notification', {
+            detail: { variant: 'error', message },
+        }),
+    );
+};
 
 const deleteUser = (e: Event) => {
     e.preventDefault();
@@ -32,7 +40,18 @@ const deleteUser = (e: Event) => {
     form.delete(route('profile.destroy'), {
         preserveScroll: true,
         onSuccess: () => closeModal(),
-        onError: () => passwordInput.value?.focus(),
+        onError: (errors) => {
+            const passwordField = document.getElementById('password');
+            if (passwordField instanceof HTMLInputElement) passwordField.focus();
+            lastAccountError.value = typeof errors.account === 'string' ? errors.account : null;
+            const errorMessage =
+                errors.password ??
+                errors.account ??
+                Object.values(errors).find(
+                    (message): message is string => typeof message === 'string' && message.trim() !== '',
+            );
+            if (errorMessage) notifyDeletionError(errorMessage);
+        },
         onFinish: () => form.reset(),
     });
 };
@@ -42,9 +61,12 @@ const closeModal = () => {
     form.reset();
 };
 
-watch(isDeleteDialogOpen, () => {
+watch(isDeleteDialogOpen, (isOpen) => {
     form.clearErrors();
     form.reset();
+    if (isOpen && lastAccountError.value) {
+        notifyDeletionError(lastAccountError.value);
+    }
 });
 </script>
 
@@ -74,7 +96,6 @@ watch(isDeleteDialogOpen, () => {
                             <Label for="password" class="sr-only">Password</Label>
                             <Input
                                 id="password"
-                                ref="passwordInput"
                                 v-model="form.password"
                                 type="password"
                                 name="password"
@@ -82,6 +103,7 @@ watch(isDeleteDialogOpen, () => {
                                 placeholder="Password"
                             />
                             <InputError :message="form.errors.password" />
+                            <InputError :message="form.errors.account" />
                         </div>
 
                         <DialogFooter>

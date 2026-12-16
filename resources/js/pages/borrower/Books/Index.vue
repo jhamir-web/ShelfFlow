@@ -2,6 +2,15 @@
 import BookCoverPreviewModal from '@/components/BookCoverPreviewModal.vue';
 import BookCoverThumbnail from '@/components/BookCoverThumbnail.vue';
 import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogClose,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { useBorrowingRealtime } from '@/composables/useBorrowingRealtime';
 import { useDebouncedInertiaSearch } from '@/composables/useDebouncedInertiaSearch';
@@ -90,6 +99,8 @@ const borrowForm = useForm({
     book_id: 0,
 });
 const returnForm = useForm({});
+const returnConfirmationOpen = ref(false);
+const bookToReturn = ref<Book | null>(null);
 const actionProcessing = computed(() => borrowForm.processing || returnForm.processing);
 
 useBorrowingRealtime(['books', 'borrowingSummary']);
@@ -133,7 +144,7 @@ const requestBorrow = (book: Book) => {
     });
 };
 
-const requestReturn = (book: Book) => {
+const submitReturnRequest = (book: Book) => {
     const borrowingId = approvedBorrowingId(book.id);
     if (!borrowingId) return;
 
@@ -141,16 +152,23 @@ const requestReturn = (book: Book) => {
         preserveScroll: true,
         onSuccess: () => {
             selectedBook.value = null;
+            bookToReturn.value = null;
+            returnConfirmationOpen.value = false;
         },
     });
 };
 
 const handleBookAction = (book: Book) => {
     if (isApproved(book.id)) {
-        requestReturn(book);
+        bookToReturn.value = book;
+        returnConfirmationOpen.value = true;
     } else {
         requestBorrow(book);
     }
+};
+
+const confirmReturnRequest = () => {
+    if (bookToReturn.value) submitReturnRequest(bookToReturn.value);
 };
 
 const isPending = (bookId: number) => props.borrowingSummary.pendingBookIds.includes(bookId);
@@ -414,6 +432,26 @@ onBeforeUnmount(() => {
                 </div>
             </div>
         </Transition>
+
+        <Dialog v-model:open="returnConfirmationOpen">
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Request to return this book?</DialogTitle>
+                    <DialogDescription>
+                        This sends a return request to the library. The book will remain checked out until library staff confirm its return.
+                    </DialogDescription>
+                </DialogHeader>
+                <DialogFooter>
+                    <DialogClose as-child>
+                        <Button type="button" variant="outline" :disabled="returnForm.processing">Cancel</Button>
+                    </DialogClose>
+                    <Button type="button" :disabled="returnForm.processing" @click="confirmReturnRequest">
+                        <LoaderCircle v-if="returnForm.processing" class="mr-2 h-4 w-4 animate-spin" />
+                        Confirm return request
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
 
         <BookCoverPreviewModal :open="previewModal.open" :src="previewModal.src" :alt="previewModal.alt" @close="previewModal.open = false" />
     </ShelfFlowLayout>

@@ -223,9 +223,27 @@ class ProfileUpdateTest extends TestCase
             ->assertRedirect('/settings/profile')
             ->assertSessionHasErrors('account');
 
+        $this->from('/settings/profile')
+            ->delete('/settings/profile', ['password' => 'password'])
+            ->assertRedirect('/settings/profile')
+            ->assertSessionHasErrors('account');
+
         $this->assertNotNull($user->fresh());
         $this->assertSame(Borrowing::STATUS_APPROVED, $borrowing->fresh()->status);
         $this->assertSame(0, $book->fresh()->available_copies);
+    }
+
+    public function test_account_deletion_requires_a_password(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->from('/settings/profile')
+            ->delete('/settings/profile', ['password' => ''])
+            ->assertRedirect('/settings/profile')
+            ->assertSessionHasErrors('password');
+
+        $this->assertNotNull($user->fresh());
     }
 
     public function test_account_deletion_keeps_history_and_financial_records_and_closes_pending_requests(): void

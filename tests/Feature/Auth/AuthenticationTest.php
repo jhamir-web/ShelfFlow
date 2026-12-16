@@ -58,6 +58,18 @@ class AuthenticationTest extends TestCase
         $this->get('/dashboard')->assertRedirect('/borrower/dashboard');
     }
 
+    public function test_login_redirects_to_dashboard_instead_of_a_stale_intended_page(): void
+    {
+        $user = User::factory()->create();
+
+        $this->withSession(['url.intended' => '/settings/profile'])
+            ->post('/login', [
+                'email' => $user->email,
+                'password' => 'password',
+            ])
+            ->assertRedirect('/dashboard');
+    }
+
     public function test_users_can_not_authenticate_with_invalid_password()
     {
         $user = User::factory()->create();

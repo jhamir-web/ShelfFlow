@@ -2,9 +2,14 @@
 import { type SharedData } from '@/types';
 import { usePage } from '@inertiajs/vue3';
 import { AlertCircle, CheckCircle2, Info, TriangleAlert, X } from 'lucide-vue-next';
-import { onBeforeUnmount, ref, watch } from 'vue';
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
 type Variant = 'success' | 'error' | 'warning' | 'info';
+
+interface NotificationDetail {
+    variant: Variant;
+    message: string;
+}
 
 interface Toast {
     id: number;
@@ -41,7 +46,8 @@ const notify = (variant: Variant, value: unknown) => {
     if (typeof value !== 'string' || value.trim() === '') return;
     const message = value.trim();
 
-    if (notifications.value.some((toast) => toast.variant === variant && toast.message === message)) return;
+    const existing = notifications.value.find((toast) => toast.variant === variant && toast.message === message);
+    if (existing) dismiss(existing.id);
 
     const id = ++nextId;
     notifications.value.push({ id, variant, message });
@@ -49,6 +55,12 @@ const notify = (variant: Variant, value: unknown) => {
         id,
         setTimeout(() => dismiss(id), variant === 'error' || variant === 'warning' ? 8000 : 5000),
     );
+};
+
+const handleNotification = (event: Event) => {
+    const detail = (event as CustomEvent<NotificationDetail>).detail;
+    if (!detail) return;
+    notify(detail.variant, detail.message);
 };
 
 watch(
@@ -73,7 +85,12 @@ watch(
     { immediate: true, deep: true },
 );
 
+onMounted(() => {
+    window.addEventListener('shelfflow:notification', handleNotification);
+});
+
 onBeforeUnmount(() => {
+    window.removeEventListener('shelfflow:notification', handleNotification);
     for (const timer of timers.values()) clearTimeout(timer);
 });
 </script>
