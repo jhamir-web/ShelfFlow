@@ -8,6 +8,7 @@ use App\Models\Borrowing;
 use App\Models\Category;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use RuntimeException;
 use Throwable;
@@ -22,8 +23,13 @@ class BookController extends Controller
         $search = trim((string) $request->query('search', ''));
         $categoryId = $request->query('category_id', '');
         $availability = $request->query('availability', '');
+        $archived = (string) $request->query('archived', 'active');
+        if (! in_array($archived, ['active', 'archived'], true)) {
+            $archived = 'active';
+        }
 
         $inventory = Book::query()
+            ->whereNull('archived_at')
             ->selectRaw(
                 'COUNT(*) as total_titles, COALESCE(SUM(available_copies), 0) as available_copies, '.
                 'COALESCE(SUM(CASE WHEN available_copies = 0 THEN 1 ELSE 0 END), 0) as out_of_stock_titles'
@@ -34,9 +40,14 @@ class BookController extends Controller
             ->select([
                 'id', 'title', 'isbn', 'author', 'publisher', 'publication_year',
                 'category_id', 'description', 'cover_image', 'cover_image_mime',
-                'total_copies', 'available_copies', 'created_at', 'updated_at',
+                'total_copies', 'available_copies', 'archived_at', 'created_at', 'updated_at',
             ])
             ->with('category:id,name')
+            ->when(
+                $archived === 'archived',
+                fn ($query) => $query->whereNotNull('archived_at'),
+                fn ($query) => $query->whereNull('archived_at'),
+            )
             ->when($search !== '', function ($query) use ($search) {
                 $query->where(function ($q) use ($search) {
                     $q->where('title', 'like', "%{$search}%")
@@ -73,6 +84,7 @@ class BookController extends Controller
                 'search' => $search,
                 'category_id' => $categoryId ? (string) $categoryId : '',
                 'availability' => (string) $availability,
+                'archived' => $archived,
             ],
         ]);
     }
@@ -209,19 +221,56 @@ class BookController extends Controller
 
     public function destroy(Book $book): RedirectResponse
     {
-        if ($book->hasActiveBorrowings()) {
+        $result = DB::transaction(function () use ($book) {
+            $lockedBook = Book::query()
+                ->whereKey($book->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($lockedBook->hasBorrowingHistory()) {
+                if (! $lockedBook->update(['archived_at' => now()])) {
+                    throw new RuntimeException('The book could not be archived.');
+                }
+
+                return [
+                    'archived' => true,
+                    'cover_path' => null,
+                ];
+            }
+
+            $coverPath = $lockedBook->cover_image;
+            if (! $lockedBook->delete()) {
+                throw new RuntimeException('The book could not be deleted.');
+            }
+
+            return [
+                'archived' => false,
+                'cover_path' => $coverPath,
+            ];
+        });
+
+        if ($result['archived']) {
+            return back()->with('success', 'Book archived from the active catalog. Borrowing and payment history was preserved.');
+        }
+
+        $this->deleteCoverFile($result['cover_path']);
+
+        return back()->with('success', 'Book deleted successfully.');
+    }
+
+    public function restore(Book $book): RedirectResponse
+    {
+        if ($book->archived_at === null) {
             return back()->withErrors([
-                'delete' => 'Cannot delete a book with active borrowing records.',
+                'archive' => 'This book is already in the active catalog.',
             ]);
         }
 
-        $coverPath = $book->cover_image;
-        if (! $book->delete()) {
-            throw new RuntimeException('The book could not be deleted.');
+        if (! $book->update(['archived_at' => null])) {
+            throw new RuntimeException('The book could not be restored.');
         }
-        $this->deleteCoverFile($coverPath);
 
-        return back()->with('success', 'Book deleted successfully.');
+        return back()->with('success', 'Book restored to the active catalog.');
     }
 
     /**

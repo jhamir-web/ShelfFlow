@@ -1,5 +1,7 @@
 <script setup lang="ts">
+import PaymentReceiptDialog from '@/components/PaymentReceiptDialog.vue';
 import StatusBadge from '@/components/StatusBadge.vue';
+import { useBorrowingRealtime } from '@/composables/useBorrowingRealtime';
 import ShelfFlowLayout from '@/layouts/ShelfFlowLayout.vue';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link, router } from '@inertiajs/vue3';
@@ -39,6 +41,10 @@ const props = defineProps<Props>();
 const breadcrumbs: BreadcrumbItem[] = [{ title: 'Borrower', href: route('borrower.dashboard') }, { title: 'Book Charges' }];
 
 const statusFilter = ref(props.filters.status ?? '');
+const receiptOpen = ref(false);
+const receiptUrl = ref<string | null>(null);
+
+useBorrowingRealtime(['charges', 'outstandingBalance'], ['book_charge_paid']);
 
 const applyFilter = () => {
     router.get(route('borrower.charges.index'), { status: statusFilter.value || undefined }, { preserveState: true, replace: true });
@@ -51,6 +57,11 @@ const formatDate = (value: string | null) => {
         month: 'short',
         day: 'numeric',
     });
+};
+
+const openReceipt = (charge: ChargeItem) => {
+    receiptUrl.value = route('borrower.charges.receipt', { charge: charge.id });
+    receiptOpen.value = true;
 };
 </script>
 
@@ -115,15 +126,14 @@ const formatDate = (value: string | null) => {
                                 </td>
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">
                                     {{ formatDate(charge.paid_at) }}
-                                    <a
+                                    <button
                                         v-if="charge.payment"
-                                        :href="route('borrower.charges.receipt', charge.id)"
-                                        target="_blank"
-                                        rel="noopener noreferrer"
+                                        type="button"
                                         class="mt-1 block text-xs font-medium text-[#2563EB] hover:underline"
+                                        @click="openReceipt(charge)"
                                     >
                                         View receipt
-                                    </a>
+                                    </button>
                                 </td>
                             </tr>
                         </tbody>
@@ -151,5 +161,7 @@ const formatDate = (value: string | null) => {
                 </div>
             </div>
         </div>
+
+        <PaymentReceiptDialog v-model:open="receiptOpen" :receipt-url="receiptUrl" />
     </ShelfFlowLayout>
 </template>

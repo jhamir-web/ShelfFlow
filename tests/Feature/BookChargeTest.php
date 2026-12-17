@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Events\BookChargePaymentConfirmed;
 use App\Models\Book;
 use App\Models\BookCharge;
 use App\Models\Borrowing;
@@ -10,6 +11,7 @@ use App\Models\Category;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -250,9 +252,21 @@ class BookChargeTest extends TestCase
             ->assertForbidden();
 
         // Admin records payment
+        Event::fake([BookChargePaymentConfirmed::class]);
         $this->actingAs($admin)
             ->post("/admin/charges/{$charge->id}/pay", ['payment_reference' => 'Cash receipt 842'])
             ->assertRedirect();
+
+        Event::assertDispatched(
+            BookChargePaymentConfirmed::class,
+            fn ($event) => $event->chargeId === $charge->id
+                && $event->borrowerId === $borrower->id
+                && $event->broadcastOn()[0]->name === "private-App.Models.User.{$borrower->id}"
+                && $event->broadcastWith() === [
+                    'activity' => 'book_charge_paid',
+                    'charge_id' => $charge->id,
+                ],
+        );
 
         $this->assertSame(BookCharge::STATUS_PAID, $charge->fresh()->status);
         $this->assertDatabaseHas('book_charge_payments', [
@@ -263,6 +277,12 @@ class BookChargeTest extends TestCase
         ]);
         $payment = $charge->fresh()->payment;
         $this->assertMatchesRegularExpression('/^SF-\d{8}-\d{6}$/', $payment->receipt_number);
+
+        $this->actingAs($borrower)
+            ->get('/borrower/charges')
+            ->assertInertia(fn ($page) => $page
+                ->where('charges.data.0.payment.receipt_number', $payment->receipt_number)
+            );
 
         $this->actingAs($admin)
             ->get("/admin/charges/{$charge->id}/receipt")

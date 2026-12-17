@@ -568,7 +568,7 @@ class BookManagementTest extends TestCase
             );
     }
 
-    public function test_book_with_active_borrowings_cannot_be_deleted(): void
+    public function test_book_with_active_borrowings_is_archived_instead_of_deleted(): void
     {
         $admin = $this->createAdmin();
         $category = Category::create(['name' => 'Reference']);
@@ -590,8 +590,78 @@ class BookManagementTest extends TestCase
 
         $this->actingAs($admin)
             ->delete("/admin/books/{$book->id}")
-            ->assertSessionHasErrors('delete');
+            ->assertSessionHas('success', 'Book archived from the active catalog. Borrowing and payment history was preserved.');
 
+        $this->assertNotNull($book->fresh()->archived_at);
         $this->assertDatabaseHas('books', ['id' => $book->id]);
+        $this->assertDatabaseHas('borrowings', [
+            'book_id' => $book->id,
+            'status' => Borrowing::STATUS_APPROVED,
+        ]);
+    }
+
+    public function test_book_with_returned_history_is_archived_hidden_from_borrowers_and_restorable(): void
+    {
+        $admin = $this->createAdmin();
+        $borrower = User::factory()->create();
+        $category = Category::create(['name' => 'Reference']);
+        $book = Book::create([
+            'title' => 'History Preserved',
+            'isbn' => '300-4',
+            'author' => 'CLRS',
+            'category_id' => $category->id,
+            'total_copies' => 2,
+            'available_copies' => 2,
+        ]);
+
+        Borrowing::create([
+            'user_id' => $borrower->id,
+            'book_id' => $book->id,
+            'status' => Borrowing::STATUS_RETURNED,
+            'requested_at' => now()->subDays(5),
+            'borrowed_at' => now()->subDays(5),
+            'returned_at' => now()->subDay(),
+        ]);
+
+        $this->actingAs($admin)
+            ->delete("/admin/books/{$book->id}")
+            ->assertRedirect();
+
+        $this->assertNotNull($book->fresh()->archived_at);
+        $this->assertDatabaseHas('borrowings', [
+            'book_id' => $book->id,
+            'status' => Borrowing::STATUS_RETURNED,
+        ]);
+
+        $this->actingAs($borrower)
+            ->get('/borrower/books')
+            ->assertInertia(fn ($page) => $page->has('books.data', 0));
+        $this->actingAs($borrower)
+            ->get('/borrower/history')
+            ->assertInertia(fn ($page) => $page
+                ->where('borrowings.data.0.book.title', 'History Preserved')
+            );
+        $this->actingAs($borrower)
+            ->post('/borrower/borrowings', ['book_id' => $book->id])
+            ->assertSessionHasErrors('borrow');
+
+        $this->actingAs($admin)
+            ->get('/admin/books?archived=archived')
+            ->assertInertia(fn ($page) => $page
+                ->has('books.data', 1)
+                ->where('books.data.0.title', 'History Preserved')
+            );
+
+        $this->actingAs($admin)
+            ->post("/admin/books/{$book->id}/restore")
+            ->assertRedirect();
+
+        $this->assertNull($book->fresh()->archived_at);
+        $this->actingAs($borrower)
+            ->get('/borrower/books')
+            ->assertInertia(fn ($page) => $page
+                ->has('books.data', 1)
+                ->where('books.data.0.title', 'History Preserved')
+            );
     }
 }

@@ -14,6 +14,7 @@ use App\Http\Controllers\Admin\ReportExportController as AdminReportExportContro
 use App\Http\Controllers\Admin\ReturnController as AdminReturnController;
 use App\Http\Controllers\BookCoverController;
 use App\Http\Controllers\BookChargeReceiptController;
+use App\Http\Controllers\FineReceiptController;
 use App\Http\Controllers\Borrower\BookChargeController as BorrowerBookChargeController;
 use App\Http\Controllers\Borrower\BorrowingController as BorrowerBorrowingController;
 use App\Http\Controllers\Borrower\BrowseBookController;
@@ -68,6 +69,7 @@ Route::middleware(['auth', 'verified', 'role:admin'])
 
         Route::resource('books', BookController::class)
             ->except(['create', 'show', 'edit']);
+        Route::post('books/{book}/restore', [BookController::class, 'restore'])->name('books.restore');
 
         Route::resource('categories', CategoryController::class)
             ->except(['create', 'show', 'edit']);
@@ -88,6 +90,8 @@ Route::middleware(['auth', 'verified', 'role:admin'])
 
         Route::get('fines', [AdminFineController::class, 'index'])->name('fines.index');
         Route::post('fines/{fine}/pay', [AdminFineController::class, 'markPaid'])->name('fines.pay');
+        Route::get('fines/{fine}/receipt', [FineReceiptController::class, 'show'])->name('fines.receipt');
+        Route::get('fines/{fine}/receipt/download', [FineReceiptController::class, 'downloadPdf'])->name('fines.receipt.download');
 
         Route::get('charges', [AdminBookChargeController::class, 'index'])->name('charges.index');
         Route::post('charges/{charge}/pay', [AdminBookChargeController::class, 'markPaid'])->name('charges.pay');
@@ -117,6 +121,8 @@ Route::middleware(['auth', 'verified', 'role:borrower'])
         Route::post('borrowings/{borrowing}/return-request', [BorrowerBorrowingController::class, 'requestReturn'])->name('borrowings.return-request');
         Route::delete('borrowings/{borrowing}', [BorrowerBorrowingController::class, 'destroy'])->name('borrowings.destroy');
         Route::get('fines', [BorrowerFineController::class, 'index'])->name('fines.index');
+        Route::get('fines/{fine}/receipt', [FineReceiptController::class, 'show'])->name('fines.receipt');
+        Route::get('fines/{fine}/receipt/download', [FineReceiptController::class, 'downloadPdf'])->name('fines.receipt.download');
         Route::get('charges', [BorrowerBookChargeController::class, 'index'])->name('charges.index');
         Route::get('charges/{charge}/receipt', [BookChargeReceiptController::class, 'show'])->name('charges.receipt');
         Route::get('charges/{charge}/receipt/download', [BookChargeReceiptController::class, 'downloadPdf'])->name('charges.receipt.download');

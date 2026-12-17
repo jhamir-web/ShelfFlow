@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import InputError from '@/components/InputError.vue';
+import PaymentReceiptDialog from '@/components/PaymentReceiptDialog.vue';
 import StatusBadge from '@/components/StatusBadge.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -68,6 +69,8 @@ const { isLoading: isSearching, hasError: searchFailed, visit: scheduleSearch } 
 const payForm = useForm({});
 const selectedFine = ref<FineItem | null>(null);
 const paymentDateLabel = ref('');
+const receiptOpen = ref(false);
+const receiptUrl = ref<string | null>(null);
 
 const applyFilters = (delay = 0) => {
     scheduleSearch(
@@ -105,12 +108,20 @@ const closePaymentConfirmation = () => {
 const confirmPaymentReceived = () => {
     if (!selectedFine.value) return;
 
-    payForm.post(route('admin.fines.pay', selectedFine.value.id), {
+    const fineId = selectedFine.value.id;
+    payForm.post(route('admin.fines.pay', { fine: fineId }), {
         preserveScroll: true,
         onSuccess: () => {
             selectedFine.value = null;
+            receiptUrl.value = route('admin.fines.receipt', { fine: fineId });
+            receiptOpen.value = true;
         },
     });
+};
+
+const openReceipt = (fine: FineItem) => {
+    receiptUrl.value = route('admin.fines.receipt', { fine: fine.id });
+    receiptOpen.value = true;
 };
 
 const formatDate = (value: string | null) => {
@@ -219,7 +230,15 @@ const formatDate = (value: string | null) => {
                                         <Check class="mr-1.5 h-3.5 w-3.5" />
                                         Record Payment
                                     </Button>
-                                    <span v-else class="text-xs text-slate-400"> Paid {{ formatDate(fine.paid_at) }} </span>
+                                    <button
+                                        v-else-if="fine.status === 'paid' && fine.paid_at"
+                                        type="button"
+                                        class="text-xs font-medium text-[#2563EB] hover:underline"
+                                        @click="openReceipt(fine)"
+                                    >
+                                        View receipt · Paid {{ formatDate(fine.paid_at) }}
+                                    </button>
+                                    <span v-else class="text-xs text-slate-400">Paid {{ formatDate(fine.paid_at) }}</span>
                                 </td>
                             </tr>
                         </tbody>
@@ -310,5 +329,7 @@ const formatDate = (value: string | null) => {
                 </div>
             </Transition>
         </div>
+
+        <PaymentReceiptDialog v-model:open="receiptOpen" :receipt-url="receiptUrl" />
     </ShelfFlowLayout>
 </template>

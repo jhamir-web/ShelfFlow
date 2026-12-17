@@ -121,6 +121,7 @@ class ReturnAndFineTest extends TestCase
 
         $admin = $this->createAdmin();
         $borrower = User::factory()->create();
+        $otherBorrower = User::factory()->create();
         $book = $this->createBook(2, 1);
         $anotherBook = $this->createBook(2, 2);
 
@@ -142,6 +143,9 @@ class ReturnAndFineTest extends TestCase
         $this->assertSame('15.00', $fine->amount);
         $this->assertSame(Fine::STATUS_UNPAID, $fine->status);
         $this->assertTrue($borrower->fresh()->hasUnpaidFines());
+        $this->actingAs($admin)
+            ->get("/admin/fines/{$fine->id}/receipt")
+            ->assertNotFound();
 
         // Borrower cannot submit new borrowing request while unpaid fine exists
         $this->actingAs($borrower)
@@ -185,6 +189,31 @@ class ReturnAndFineTest extends TestCase
         Event::assertDispatchedTimes(AdminSidebarCountsChanged::class, 1);
         $this->assertSame(Fine::STATUS_PAID, $fine->fresh()->status);
         $this->assertFalse($borrower->fresh()->hasUnpaidFines());
+
+        $fine = $fine->fresh();
+        $receiptNumber = sprintf('SF-FINE-%s-%06d', $fine->paid_at->format('Ymd'), $fine->id);
+        $this->actingAs($admin)
+            ->get("/admin/fines/{$fine->id}/receipt")
+            ->assertOk()
+            ->assertSee($receiptNumber)
+            ->assertSee($book->title);
+
+        $pdf = $this->actingAs($admin)->get("/admin/fines/{$fine->id}/receipt/download");
+        $pdf->assertOk()->assertHeader('content-type', 'application/pdf');
+        $this->assertStringStartsWith('%PDF', $pdf->getContent());
+
+        $this->actingAs($borrower)
+            ->get("/borrower/fines/{$fine->id}/receipt")
+            ->assertOk()
+            ->assertSee($receiptNumber);
+        $this->actingAs($otherBorrower)
+            ->get("/borrower/fines/{$fine->id}/receipt")
+            ->assertForbidden();
+        $this->actingAs($borrower)
+            ->get('/borrower/fines')
+            ->assertInertia(fn ($page) => $page
+                ->where('fines.data.0.status', Fine::STATUS_PAID)
+            );
 
         // Borrowing eligibility restored
         $this->actingAs($borrower)

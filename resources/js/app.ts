@@ -28,7 +28,6 @@ configureEcho({
 // Extend ImportMeta interface for Vite...
 declare module 'vite/client' {
     interface ImportMetaEnv {
-        readonly VITE_APP_NAME: string;
         [key: string]: string | boolean | undefined;
     }
 
@@ -38,12 +37,10 @@ declare module 'vite/client' {
     }
 }
 
-const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
-
 initializeTheme();
 
 createInertiaApp({
-    title: (title) => `${title} - ${appName}`,
+    title: () => 'ShelfFlow',
     resolve: (name) => resolvePageComponent(`./pages/${name}.vue`, import.meta.glob<DefineComponent>('./pages/**/*.vue')),
     setup({ el, App, props, plugin }) {
         const Root = defineComponent({

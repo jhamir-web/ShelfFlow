@@ -4,7 +4,8 @@
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
 
-        <title inertia>{{ config('app.name', 'Laravel') }}</title>
+        <title inertia>ShelfFlow</title>
+        <link rel="icon" type="image/png" href="{{ asset('magellan-favicon.png') }}">
 
         <script>
             const appearance = localStorage.getItem('appearance');

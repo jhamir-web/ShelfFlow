@@ -76,6 +76,7 @@ class ReportController extends Controller
             )
             ->first();
         $bookStats = Book::query()
+            ->whereNull('archived_at')
             ->selectRaw('COUNT(*) AS totalBooks, SUM(total_copies) AS totalCopies, SUM(available_copies) AS availableCopies')
             ->first();
 

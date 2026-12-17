@@ -98,6 +98,12 @@ class BorrowingController extends Controller
 
             $book = Book::query()->whereKey($validated['book_id'])->lockForUpdate()->firstOrFail();
 
+            if ($book->archived_at !== null) {
+                throw ValidationException::withMessages([
+                    'borrow' => 'This book has been archived and is no longer available for borrowing.',
+                ]);
+            }
+
             if ($book->available_copies < 1) {
                 throw ValidationException::withMessages([
                     'borrow' => 'This book currently has no available copies.',

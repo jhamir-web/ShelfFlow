@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Events\AdminSidebarCountsChanged;
+use App\Events\BookChargePaymentConfirmed;
 use App\Events\BorrowingStatusChanged;
 use Throwable;
 
@@ -12,6 +13,15 @@ class BorrowingLifecycleBroadcaster
     {
         try {
             event(new AdminSidebarCountsChanged($activity));
+        } catch (Throwable $exception) {
+            report($exception);
+        }
+    }
+
+    public function broadcastBookChargePaymentConfirmed(int $chargeId, int $borrowerId): void
+    {
+        try {
+            event(new BookChargePaymentConfirmed($chargeId, $borrowerId));
         } catch (Throwable $exception) {
             report($exception);
         }

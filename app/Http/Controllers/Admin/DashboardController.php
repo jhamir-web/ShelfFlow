@@ -35,7 +35,7 @@ class DashboardController extends Controller
 
         $stats = [
             'totalBorrowers' => User::where('role', User::ROLE_BORROWER)->count(),
-            'totalBooks' => Book::count(),
+            'totalBooks' => Book::whereNull('archived_at')->count(),
             'availableCopies' => (int) Book::sum('available_copies'),
             'currentlyBorrowed' => (int) $borrowingStats->currentlyBorrowed,
             'pendingBorrowRequests' => (int) $borrowingStats->pendingBorrowRequests,
@@ -57,6 +57,7 @@ class DashboardController extends Controller
             ->get(['id', 'name', 'email', 'created_at']);
 
         $popularBooks = Book::query()
+            ->whereNull('archived_at')
             ->select(['id', 'title', 'author', 'isbn', 'cover_image', 'cover_image_mime', 'updated_at', 'available_copies', 'total_copies'])
             ->withCount('borrowings')
             ->orderByDesc('borrowings_count')

@@ -11,6 +11,11 @@ interface FineStatusPayload {
     status: string;
 }
 
+interface BookChargePaymentPayload {
+    activity: string;
+    charge_id: number;
+}
+
 const page = usePage<SharedData>();
 const user = page.props?.auth?.user;
 const isAdmin = user?.role === 'admin' && user.is_active;
@@ -54,9 +59,9 @@ if (isAdmin) {
         if (countsRefreshTimer !== null) clearTimeout(countsRefreshTimer);
     });
 } else if (user?.role === 'borrower') {
-    useEcho<BorrowingLifecyclePayload | FineStatusPayload>(
+    useEcho<BorrowingLifecyclePayload | FineStatusPayload | BookChargePaymentPayload>(
         `App.Models.User.${user.id}`,
-        ['.borrowing.lifecycle', '.fine.status.changed'],
+        ['.borrowing.lifecycle', '.fine.status.changed', '.book.charge.payment.confirmed'],
         (payload) => {
             const only = new Set(getBorrowingRealtimeProps(payload.activity));
             if (payload.activity === 'return_processed' || payload.activity === 'fine_paid') {

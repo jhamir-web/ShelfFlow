@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import InputError from '@/components/InputError.vue';
+import PaymentReceiptDialog from '@/components/PaymentReceiptDialog.vue';
 import StatusBadge from '@/components/StatusBadge.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -54,6 +55,8 @@ const { isLoading: isSearching, hasError: searchFailed, visit: scheduleSearch } 
 const payForm = useForm({ payment_reference: '' });
 const selectedCharge = ref<ChargeItem | null>(null);
 const paymentDateLabel = ref('');
+const receiptOpen = ref(false);
+const receiptUrl = ref<string | null>(null);
 
 const applyFilters = (delay = 0) => {
     scheduleSearch(
@@ -88,12 +91,20 @@ const openPaymentConfirmation = (charge: ChargeItem) => {
 const confirmPaymentReceived = () => {
     if (!selectedCharge.value) return;
 
-    payForm.post(route('admin.charges.pay', selectedCharge.value.id), {
+    const chargeId = selectedCharge.value.id;
+    payForm.post(route('admin.charges.pay', { charge: chargeId }), {
         preserveScroll: true,
         onSuccess: () => {
             selectedCharge.value = null;
+            receiptUrl.value = route('admin.charges.receipt', { charge: chargeId });
+            receiptOpen.value = true;
         },
     });
+};
+
+const openReceipt = (charge: ChargeItem) => {
+    receiptUrl.value = route('admin.charges.receipt', { charge: charge.id });
+    receiptOpen.value = true;
 };
 
 const formatDate = (value: string | null) => {
@@ -207,15 +218,14 @@ const formatDate = (value: string | null) => {
                                         <Check class="mr-1.5 h-3.5 w-3.5" />
                                         Record Payment
                                     </Button>
-                                    <a
+                                    <button
                                         v-else-if="charge.payment"
-                                        :href="route('admin.charges.receipt', charge.id)"
-                                        target="_blank"
-                                        rel="noopener noreferrer"
+                                        type="button"
                                         class="text-xs font-medium text-[#2563EB] hover:underline"
+                                        @click="openReceipt(charge)"
                                     >
                                         View receipt · Paid {{ formatDate(charge.paid_at) }}
-                                    </a>
+                                    </button>
                                     <span v-else class="text-xs text-slate-400">Paid {{ formatDate(charge.paid_at) }}</span>
                                 </td>
                             </tr>
@@ -306,5 +316,7 @@ const formatDate = (value: string | null) => {
                 </div>
             </div>
         </Transition>
+
+        <PaymentReceiptDialog v-model:open="receiptOpen" :receipt-url="receiptUrl" />
     </ShelfFlowLayout>
 </template>

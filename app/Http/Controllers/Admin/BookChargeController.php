@@ -95,6 +95,10 @@ class BookChargeController extends Controller
             ]);
         });
 
+        if ($charge->user_id !== null) {
+            $realtime->broadcastBookChargePaymentConfirmed($charge->id, $charge->user_id);
+        }
+
         $realtime->broadcastSidebarCountsChanged('charge_paid');
 
         return back()->with('success', 'Book charge payment recorded successfully.');

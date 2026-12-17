@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PaymentReceiptDialog from '@/components/PaymentReceiptDialog.vue';
 import StatusBadge from '@/components/StatusBadge.vue';
 import { useBorrowingRealtime } from '@/composables/useBorrowingRealtime';
 import ShelfFlowLayout from '@/layouts/ShelfFlowLayout.vue';
@@ -49,6 +50,8 @@ useBorrowingRealtime(['fines', 'outstandingBalance'], ['return_processed', 'fine
 const breadcrumbs: BreadcrumbItem[] = [{ title: 'Borrower', href: route('borrower.dashboard') }, { title: 'My Fines' }];
 
 const statusFilter = ref(props.filters.status ?? '');
+const receiptOpen = ref(false);
+const receiptUrl = ref<string | null>(null);
 
 const applyFilter = () => {
     router.get(route('borrower.fines.index'), { status: statusFilter.value || undefined }, { preserveState: true, replace: true });
@@ -61,6 +64,11 @@ const formatDate = (value: string | null) => {
         month: 'short',
         day: 'numeric',
     });
+};
+
+const openReceipt = (fine: FineItem) => {
+    receiptUrl.value = route('borrower.fines.receipt', { fine: fine.id });
+    receiptOpen.value = true;
 };
 </script>
 
@@ -122,6 +130,14 @@ const formatDate = (value: string | null) => {
                                 </td>
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">
                                     {{ formatDate(fine.paid_at) }}
+                                    <button
+                                        v-if="fine.status === 'paid' && fine.paid_at"
+                                        type="button"
+                                        class="mt-1 block text-xs font-medium text-[#2563EB] hover:underline"
+                                        @click="openReceipt(fine)"
+                                    >
+                                        View receipt
+                                    </button>
                                 </td>
                             </tr>
                         </tbody>
@@ -149,5 +165,7 @@ const formatDate = (value: string | null) => {
                 </div>
             </div>
         </div>
+
+        <PaymentReceiptDialog v-model:open="receiptOpen" :receipt-url="receiptUrl" />
     </ShelfFlowLayout>
 </template>

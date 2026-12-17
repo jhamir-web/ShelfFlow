@@ -21,6 +21,7 @@ class BrowseBookController extends Controller
         $categoryId = $request->query('category_id', '');
 
         $books = Book::query()
+            ->whereNull('archived_at')
             ->select([
                 'id', 'title', 'isbn', 'author', 'publisher', 'publication_year',
                 'category_id', 'description', 'cover_image', 'cover_image_mime',

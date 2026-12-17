@@ -5,8 +5,6 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 
 class Book extends Model
@@ -24,6 +22,7 @@ class Book extends Model
         'cover_image_data',
         'total_copies',
         'available_copies',
+        'archived_at',
     ];
 
     protected $hidden = [
@@ -33,6 +32,13 @@ class Book extends Model
     protected $appends = [
         'cover_url',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'archived_at' => 'datetime',
+        ];
+    }
 
     public function category(): BelongsTo
     {
@@ -60,18 +66,8 @@ class Book extends Model
         ], false);
     }
 
-    /**
-     * Determine whether any active borrowing records reference this book.
-     */
-    public function hasActiveBorrowings(): bool
+    public function hasBorrowingHistory(): bool
     {
-        if (! Schema::hasTable('borrowings')) {
-            return false;
-        }
-
-        return DB::table('borrowings')
-            ->where('book_id', $this->id)
-            ->whereIn('status', ['pending', 'approved', 'borrowed', 'overdue', 'return_requested'])
-            ->exists();
+        return $this->borrowings()->exists();
     }
 }
